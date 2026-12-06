@@ -1,0 +1,11 @@
+{
+  "domain": "exeed",
+  "name": "星途 EXEED",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/example/exeed-ha",
+  "iot_class": "cloud_polling",
+  "loggers": ["custom_components.exeed"],
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,277 @@
+# 星途 EXEED · Home Assistant 只读车况集成
+
+把星途（EXEED）车辆的电量、油量、续航、里程、胎压、门窗锁状态等**只读**数据接入 Home Assistant。
+
+> 本项目**只读**：不包含解锁、开空调、寻车、启动等任何写操作指令。
+
+---
+
+## ⚠️ 免责声明
+
+- 本项目通过逆向分析**自己账号、自己车辆**的 App 网络通信实现，**非官方接口**。
+- 云端接口随时可能变更、加密升级或被封禁，**不保证长期可用**。
+- 使用本集成产生的任何后果（账号风险、数据错误、车辆状态误判等）由使用者自行承担。
+- 请勿用于商业用途，请勿用于批量控制他人车辆。
+- 建议仅用于**自己拥有的车辆**，并且只在只读场景使用。
+
+---
+
+## 这是什么 / 不是什么
+
+| 是 | 不是 |
+|---|---|
+| 一个 HA 自定义集成（`custom_components/exeed`） | 官方 SDK |
+| 只读车况传感器（30 个 sensor、11 个 binary_sensor、1 个 device_tracker） | 车控工具 |
+| 云端轮询（Cloud Polling） | 本地 CAN/OBD 接入 |
+| 需要一次性的 eApp token（约 2 年有效） | 无需配置的即插即用 |
+
+---
+
+## 特性
+
+- **119 个车况字段**的只读解析，暴露为 41 个实体
+- 语义未证实的枚举**不瞎翻译**：实体名带 `(待确认)`，原始值放 `raw_value` 属性
+- `DataUpdateCoordinator` 统一轮询，所有实体共享一次请求
+- **token 全生命周期管理**：`sdk_token`（12 天）自动刷新、eApp token 每 6 小时保活、到期前 30 天日志预警、失效触发 reauth
+- 网络异常退避重试，token 失效才抛 `ConfigEntryAuthFailed`
+- `diagnostics` 默认脱敏（token/VIN/坐标/签名一律打码）
+- 零第三方依赖（只用 Home Assistant 自带的 `aiohttp`）
+
+---
+
+## 验证状态（诚实标注）
+
+| 能力 | 状态 | 证据 |
+|---|---|---|
+| TSP 请求签名 | ✅ 已验证 | 11/11 真实抓包样本离线复算一致 |
+| 车况读取（119 字段） | ✅ 已验证 | 线上实测 200，`tests/test_live.py` |
+| `sdk_token` 自动刷新 | ✅ 已验证 | `sdk/refreshToken` 直接返回 NTSP token，无需手机 |
+| 公告牌/配置类接口 | ✅ 已验证 | eApp 网关签名 26/26 |
+| 短信验证码登录 | ⚠️ 未闭环 | 未找到星途的短信登录入口（ENEXED 原生登录页调用路径未知） |
+| 首次认证 | ⚠️ 需粘贴一次 eApp token | 见下文「获取 token」 |
+| 枚举语义（充电状态、挡位、电池状态等） | ⚠️ 未证实 | 名字带 `(待确认)`，需要实车场景对照 |
+
+**关于轮询会不会唤醒车辆**：不会。云端接口返回的是车辆**最后一次上报**的缓存数据（响应里 `time` 字段就是上次上报时间，`systemDatetime` 是服务端当前时间）。车辆自己按事件（行驶、充电、被唤醒）上报。实测：App 自己每 10 秒轮询，车辆 `online` 依然是 0，反证「轮询 ≠ 唤醒」。
+
+---
+
+## 安装
+
+### 方式一：HACS（推荐）
+
+1. HACS → 集成 → 右上角 ⋮ → 自定义存储库
+2. 填入本仓库地址，类别选「集成」
+3. 搜索「星途 EXEED」安装，重启 Home Assistant
+4. 设置 → 设备与服务 → 添加集成 → 搜索「星途 EXEED」
+
+### 方式二：手动
+
+```bash
+cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
+# 重启 Home Assistant
+```
+
+要求 Home Assistant 2024.6 及以上。
+
+---
+
+## 配置：获取 eApp token
+
+当前版本需要手动粘贴一次 eApp token（有效期约 **2 年**）。
+
+1. 打开手机 App「星途」并登录，确保能看到车况
+2. 用抓包工具（如 Reqable、Charles、mitmproxy）抓 `https://eapp-gw.lionaitech.com` 的请求
+3. 在任意请求头里找到 `Authorization: Bearer eyJ...`，复制 `eyJ` 开头的整串
+4. 在 HA 集成配置里粘贴
+
+> 也可以用手机 App 的 `logcat` 或本地存档来取，但请注意：**token 等同于登录凭据，不要提交到任何仓库或聊天群**。
+
+集成会校验 token → 拉取车辆列表 → 自动换取 `sdk_token` → 读取车况。
+
+---
+
+## 实体清单
+
+一共 41 个实体。⚠️ 表示语义尚未在实车上证实，实体名带 `(待确认)`，原始值见 `raw_value` 属性。
+
+### 基础车况（18）
+
+| 实体 | 字段 | 类型 | 单位 |
+|---|---|---|---|
+| 剩余电量 | `electricitySurplus` | sensor | % |
+| 剩余油量 | `oilSurplus` | sensor | % |
+| 总里程 | `odometer` | sensor | km |
+| 纯电续航 | `vcuElectricitymileage` | sensor | km |
+| 燃油续航 | `vcuFuelMileage` | sensor | km |
+| 车内温度 | `inCarTemperature` | sensor | °C |
+| 左前胎压 | `leftFrontTyrekPa` | sensor | kPa |
+| 右前胎压 | `rightFrontTyrekPa` | sensor | kPa |
+| 左后胎压 | `leftRearTyrekPa` | sensor | kPa |
+| 右后胎压 | `rightRearTyrekPa` | sensor | kPa |
+| 充电状态 ⚠️ | `chargingFlag` | sensor | — |
+| 车锁 ⚠️ | `doorLock` | binary | 开/关 |
+| 左前门 | `frontLeftDoor` | binary | 开/关 |
+| 右前门 | `frontRightDoor` | binary | 开/关 |
+| 左后门 | `backLeftDoor` | binary | 开/关 |
+| 右后门 | `backRightDoor` | binary | 开/关 |
+| 后备箱 | `trunkDoor` | binary | 开/关 |
+| 车辆数据时间 | `systemDatetime` | sensor | — |
+
+### 车身与动力（16）
+
+| 实体 | 字段 | 类型 | 单位 |
+|---|---|---|---|
+| 左前车窗 ⚠️ | `frontLeftWindowState` | sensor | — |
+| 右前车窗 ⚠️ | `frontRightWindowState` | sensor | — |
+| 左后车窗 ⚠️ | `backLeftWindowState` | sensor | — |
+| 右后车窗 ⚠️ | `backRightWindowState` | sensor | — |
+| 挡位 ⚠️ | `gearState` | sensor | — |
+| 车速 | `speedCar` | sensor | km/h |
+| 电池状态 ⚠️ | `bmsState` | sensor | — |
+| 充电枪 ⚠️ | `chargingGun` | binary | 开/关 |
+| 充电口 ⚠️ | `chargingCoverState` | sensor | — |
+| 空调 ⚠️ | `airState` | binary | 开/关 |
+| 发动机 ⚠️ | `engineState` | binary | 开/关 |
+| 在线 | `online` | binary | 开/关 |
+| 防盗状态 ⚠️ | `carAntiTheftState` | sensor | — |
+| 前机舱盖 | `hood` | binary | 开/关 |
+| 遮阳帘开度 ⚠️ | `sunshadeOpening` | sensor | % |
+| 剩余充电时长 ⚠️ | `remainingCharge` | sensor | — |
+
+### 位置与能耗（7）
+
+| 实体 | 字段 | 类型 | 单位 |
+|---|---|---|---|
+| 纬度 | `lat` | sensor | — |
+| 经度 | `lon` | sensor | — |
+| 平均电耗 ⚠️ | `averageElectricity` | sensor | kWh/100km |
+| 平均油耗 ⚠️ | `averageFuel` | sensor | L/100km |
+| 总电压 ⚠️ | `totalVoltage` | sensor | V |
+| 总电流 ⚠️ | `totalCurrent` | sensor | A |
+| 主驾设定温度 ⚠️ | `lAreaTemp` | sensor | °C |
+
+另有一个 `device_tracker` 实体（车辆位置，`source_type: gps`）。
+
+---
+
+## 工作原理
+
+```
+HA 集成
+  │  ① eApp 请求（手机号账号体系）
+  ├─► https://eapp-gw.lionaitech.com        签名: sha256(排序拼接 + &secretKey=KEY) → base64 upper
+  │      /user/app/user/v1/sdk/refreshToken  {sdk_token, sdk_refresh_token}
+  │
+  │  ② 车况请求（NTSP/TSP 体系）
+  └─► https://cloudrivechery.mychery.com
+         /eAppData/vehicleRealtimeData/getVehicleConditionData
+         签名: HMAC-SHA256(key=dtsp_app_secret, "appId=..&data=..&requestId=..&version=0100&secretKey=..&nonce=..&timestamp=..")
+         headers: access_token(NTSP JWT) / userId / nonce / timestamp
+```
+
+详细协议（含字段含义、错误码、验证方法）见 [`docs/PROTOCOL.md`](docs/PROTOCOL.md)。
+
+### Token 生命周期
+
+```
+eApp token（约 2 年）
+   └─ 每 6 小时保活 / 到期前 30 天预警 / 失效 → reauth
+        └─ sdk_token（12 天）—— 车况请求用
+             └─ 到期前 1 小时自动刷新
+```
+
+**不需要手机在线**：`sdk_token` 是纯云端换取，集成运行期间手机可以关机。
+
+---
+
+## 数据更新与轮询
+
+- 默认 **60 秒**，集成选项里可调（30–3600 秒）
+- 云端返回缓存，**不会唤醒车辆**
+- 想更省调用可设 300 秒；想要更实时可设 30 秒（不建议更快，对服务端不礼貌）
+- 车辆真实数据刷新频率取决于车辆上报：行驶/充电时高频，静止长期停放时可能几小时才更新一次
+
+---
+
+## 隐私与安全
+
+- 集成**不写入** token 到日志；`diagnostics.py` 对 token/VIN/经纬度/签名做脱敏
+- 仓库内**不含**任何真实 VIN、手机号、坐标、token（测试用合成样本）
+- 请勿在 Issue 里粘贴 token 或完整车况 JSON —— 里面有 VIN 和位置
+
+---
+
+## 已知限制
+
+1. **首次认证未闭环**：短信验证码登录的入口还没找到，目前需要粘贴一次 eApp token（约 2 年有效）
+2. **接口非官方**：云端升级后签名/端点可能失效
+3. **枚举语义部分未证实**：如 `chargingFlag=3`、`gearState=10` 的真实含义需要实车对照
+4. **仅验证过星纪元 ES 增程**（`exceed-star` 品牌 / `400253366666659811` appId）
+5. 车辆深度休眠时数据可能长时间不更新（表现与官方 App 一致）
+
+---
+
+## 开发与测试
+
+```bash
+# 离线测试（签名复算 + 字段映射，无需 HA、不联网）
+python3 tests/test_offline.py
+
+# 在线测试（需要自己的账号，注意别把输出贴出来）
+export EXEED_EAPP_TOKEN="eyJ..."
+export EXEED_VIN="你的VIN"
+python3 tests/test_live.py
+
+# 用自己抓的 logcat 抓包验证签名实现
+python3 tools/verify_capture.py capture.txt
+```
+
+`tests/fixtures/samples.json` 全部是**合成数据**，真实抓包样本不进入仓库。
+
+### 目录结构
+
+```
+.
+├── custom_components/exeed/
+│   ├── __init__.py        # 配置入口、设备信息、平台转发
+│   ├── api.py             # eApp/TSP 签名、token 刷新、车况请求
+│   ├── auth.py            # token 台账、保活、过期预警
+│   ├── config_flow.py     # 配置/选项/reauth
+│   ├── const.py           # 端点与 App 级常量
+│   ├── coordinator.py     # DataUpdateCoordinator
+│   ├── mapping.py         # 119 字段 → 41 实体（纯 Python，无 HA 依赖）
+│   ├── entity.py          # 实体基类
+│   ├── sensor.py / binary_sensor.py / device_tracker.py
+│   └── diagnostics.py     # 脱敏诊断
+├── docs/PROTOCOL.md       # 协议与验证说明
+├── tests/
+└── tools/verify_capture.py
+```
+
+---
+
+## 路线图
+
+- [ ] 打通短信验证码登录（纯云端首次认证）
+- [ ] 用实车场景证实枚举语义（充电状态、挡位、电池状态、车窗）
+- [ ] 更多车型适配（不同 `brand` / `appId`）
+- [ ] 实体分组与默认启用策略
+- [ ] 加入 HACS 默认仓库
+
+---
+
+## 致谢
+
+思路与部分端点参考了以下开源项目：
+
+- [cumtwjq/chery-arrizo8-ha](https://github.com/cumtwjq/chery-arrizo8-ha) — 奇瑞集团车型的 HA 只读集成
+- [zyl2135938034-ops/chery-linker](https://github.com/zyl2135938034-ops/chery-linker) — 奇瑞车控 App
+- [jiuzihe36/chery-auto-task](https://github.com/jiuzihe36/chery-auto-task) — 奇瑞积分自动化
+
+本项目与上述项目均无隶属关系。
+
+---
+
+## License
+
+[MIT](LICENSE)

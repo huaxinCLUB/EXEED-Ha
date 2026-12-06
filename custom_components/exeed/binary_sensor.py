@@ -1,0 +1,42 @@
+"""Binary sensor platform for 星途 EXEED."""
+from __future__ import annotations
+
+from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .const import DOMAIN
+from .entity import ExeedEntity
+from .mapping import ENTITIES
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    data = hass.data[DOMAIN][entry.entry_id]
+    device = data["device_info"]
+    entities = [
+        ExeedBinarySensor(data["coordinator"], entry, e, device)
+        for e in ENTITIES
+        if e["kind"] == "binary"
+    ]
+    async_add_entities(entities)
+
+
+class ExeedBinarySensor(ExeedEntity, BinarySensorEntity):
+    """Read-only open/closed style state."""
+
+    @property
+    def icon(self):
+        key = self._entity["key"]
+        if key == "doorLock":
+            return "mdi:lock" if self.native_value == "off" else "mdi:lock-open"
+        return {
+            "trunkDoor": "mdi:car-door",
+            "hood": "mdi:car",
+            "online": "mdi:cloud-check",
+            "chargingGun": "mdi:ev-plug-type2",
+            "airState": "mdi:air-conditioner",
+            "engineState": "mdi:engine",
+        }.get(key, "mdi:car-door")

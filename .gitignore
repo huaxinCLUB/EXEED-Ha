@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# 本地抓包与凭据（绝不入库）
+capture*.txt
+logcat*.txt
+*.token
+*_token.txt
+eapp_token.txt
+sdk_token*
+reqhdr.txt
+req_samples.json
+resp_samples.json
+
+# 逆向产物
+work/
+*.bin
+*.dex
+*.vdex
+*.apk
+*.so
+*.pem
+*.key
+*.p12
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+
+# uv 缓存
+.uvcache/

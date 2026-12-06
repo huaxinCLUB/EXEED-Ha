@@ -1,0 +1,75 @@
+"""离线测试：签名复算 + 字段映射。不需要 Home Assistant，也不会联网。
+
+    python3 tests/test_offline.py
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "custom_components" / "exeed"))
+
+import mapping  # noqa: E402
+from api import eapp_sign, tsp_sign  # noqa: E402
+
+FAILS: list[str] = []
+
+
+def check(cond: bool, msg: str) -> None:
+    print(("  ✓ " if cond else "  ✗ ") + msg)
+    if not cond:
+        FAILS.append(msg)
+
+
+def test_signatures() -> None:
+    print("[1] TSP 签名复算（定值样本，防实现漂移）")
+    fx = json.loads((ROOT / "tests" / "fixtures" / "samples.json").read_text("utf-8"))
+    for i, case in enumerate(fx["requests"], 1):
+        got = tsp_sign(case["data"], case["request_id"], case["timestamp"], case["nonce"])
+        check(got == case["sign"], f"车况请求样本 {i} 签名一致")
+
+    print("[2] eApp 签名格式（排序拼接 + secretKey）")
+    params = {"apiCode": "/user/app/user/v1/veh/list", "appId": "202366703028179524",
+              "randomstr": "abc", "timestamp": "1796500000000",
+              "transationid": "202366703028179524202612060000000000000"}
+    sig = eapp_sign(params)
+    check(len(sig) == 44 and sig.endswith("="), "eApp 签名长度/填充正确")
+    check(sig.isupper(), "eApp 签名为大写")
+
+
+def test_mapping() -> None:
+    print("[3] 字段映射（119 字段）")
+    fx = json.loads((ROOT / "tests" / "fixtures" / "samples.json").read_text("utf-8"))
+    status = fx["status"]
+    check(mapping.FIELD_COUNT >= 100, f"字段表覆盖 {mapping.FIELD_COUNT} 个字段")
+    check(len(mapping.ENTITIES) == 41, f"实体数 {len(mapping.ENTITIES)}")
+
+    got = {e["key"]: mapping.to_state(e, status) for e in mapping.ENTITIES}
+    check(got["electricitySurplus"][0] == 71, "剩余电量 71%")
+    check(got["oilSurplus"][0] == 53, "剩余油量 53%")
+    check(got["odometer"][0] == 27738.0, "总里程 27738 km")
+    check(got["leftFrontTyrekPa"][0] == 235, "左前胎压 235 kPa")
+    check(got["inCarTemperature"][0] == 15.5, "车内温度 15.5°C")
+    check(got["doorLock"][0] == "off", "车锁 = off（0=锁止）")
+    check(got["frontLeftDoor"][0] == "off", "左前门 = off")
+    check(got["online"][0] == "off", "在线 = off")
+    check(str(got["chargingFlag"][0]) == "3", "未证实字段保留原始值")
+    attrs = got["chargingFlag"][1]
+    check(attrs.get("semantics_confirmed") is False, "未证实语义打 confirmed=False")
+
+
+def main() -> int:
+    test_signatures()
+    test_mapping()
+    print()
+    if FAILS:
+        print(f"FAILED ({len(FAILS)}): " + "; ".join(FAILS))
+        return 1
+    print("ALL CHECKS PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

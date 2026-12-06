@@ -1,0 +1,46 @@
+{
+  "_comment": [
+    "合成样本，不含任何真实用户数据（VIN 为占位符）。",
+    "sign 为定值，用于防止签名实现漂移；真实抓包 11/11 验证见 README「工作原理」。",
+    "Synthesized fixtures only — no real user data. Signatures are fixed values",
+    "used to detect implementation drift. See README for the real-world 11/11 check."
+  ],
+  "requests": [
+    {
+      "data": "{\"vin\":\"LSAMPLE0000000001\"}",
+      "request_id": "0123456789abcdef0123456789abcdef",
+      "timestamp": "1796500000000",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "sign": "0ABVTVUBTKAEMBVCH/CNGD+LWNAMPGXORVP+X41C6KQ="
+    },
+    {
+      "data": "{\"vin\":\"LSAMPLE0000000002\"}",
+      "request_id": "0123456789abcdef0123456789abcdef",
+      "timestamp": "1796500001000",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "sign": "GGRKQ0HM+RLGB7SKLGJSESAJWACONJBOXJT04IZFFGO="
+    }
+  ],
+  "status": {
+    "electricitySurplus": "71",
+    "oilSurplus": "53",
+    "odometer": "27738.0",
+    "doorLock": "0",
+    "frontLeftDoor": "0",
+    "frontRightDoor": "0",
+    "backLeftDoor": "0",
+    "backRightDoor": "0",
+    "trunkDoor": "0",
+    "hood": "0",
+    "leftFrontTyrekPa": "235",
+    "rightFrontTyrekPa": "232",
+    "leftRearTyrekPa": "229",
+    "rightRearTyrekPa": "235",
+    "inCarTemperature": "15.5",
+    "chargingFlag": "3",
+    "gearState": "10",
+    "speedCar": "0.0",
+    "online": "0",
+    "systemDatetime": "2026-12-06 16:28:10"
+  }
+}
