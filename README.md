@@ -272,6 +272,13 @@ python3 tools/verify_capture.py capture.txt
 
 ---
 
+## 发布到 GitHub 前
+
+1. 把 `custom_components/exeed/manifest.json` 里的 `documentation` 改成你的仓库地址
+2. 在 HACS 里添加自定义存储库（仓库根目录必须包含 `custom_components/` 与 `hacs.json`）
+3. 首次发布会自动跑 `tests/test_offline.py`（见 `.github/workflows/tests.yml`）
+4. 再次确认没有把 `capture.txt`、`*_token.txt`、`work/` 提交上去（`.gitignore` 已覆盖）
+
 ## License
 
 [MIT](LICENSE)
