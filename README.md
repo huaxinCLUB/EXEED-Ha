@@ -86,7 +86,14 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 1. 打开手机 App「星途」并登录，确保能看到车况
 2. 用抓包工具（如 Reqable、Charles、mitmproxy）抓 `https://eapp-gw.lionaitech.com` 的请求
 3. 在任意请求头里找到 `Authorization: Bearer eyJ...`，复制 `eyJ` 开头的整串
-4. 在 HA 集成配置里粘贴
+4. 在 HA 集成配置里粘贴（**不需要带 `Bearer `**；带了会自动去掉）
+
+关于 token 长什么样：
+
+- 它是标准 JWT，形如 `eyJhbGciOi... .eyJhdWQiOi... .签名`，被两个 `.` 分成三段
+- 你会看到 **`eyJ` 出现两次**（第一段是头部、第二段是载荷），这是正常的，不是复制重复
+- 整串通常 1–2 KB，很长；复制完整即可
+- 填错（漏字符、带 `Bearer`、带换行）都会返回 401
 
 > 也可以用手机 App 的 `logcat` 或本地存档来取，但请注意：**token 等同于登录凭据，不要提交到任何仓库或聊天群**。
 
@@ -373,6 +380,9 @@ python3 tools/verify_capture.py capture.txt
 
 **Q：会不会让车机耗电或导致账号异常？**
 不会。取的是云端缓存，不唤醒车辆；默认 60 秒一次，可在集成选项里调（最小 30 秒）。
+
+**Q：粘贴 token 要不要带 `Bearer `？**
+不用。集成会自动补上 `Authorization: Bearer <token>`；你粘贴 `Bearer eyJ...` 也可以，代码会先剥掉前缀再发。但不要粘成 `Bearer Bearer eyJ...`，那样会被服务端判 401。顺带说明：token 里 `eyJ` 出现两次是 JWT 的头部和载荷，属正常。
 
 **Q：为什么有 78 个实体是禁用的？**
 它们是多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、内部量（充电桩电压、电池绝缘）、哨兵值或语义未证的字段。默认禁用是为了让实体列表保持清爽；需要时在实体设置里手动启用，数据本来就在每次轮询里。

@@ -107,6 +107,14 @@ def jwt_exp(token: str) -> int | None:
     return int(exp) if isinstance(exp, (int, float)) else None
 
 
+def normalize_token(token: str) -> str:
+    """Users often paste "Bearer <token>" (or quoted text) — accept all of it."""
+    t = (token or "").strip().strip('"').strip("'")
+    while t.lower().startswith("bearer"):
+        t = t[len("bearer"):].strip()
+    return t
+
+
 class ExeedApi:
     """Minimal read-only client: vehicle list, tokens and realtime status."""
 
@@ -120,7 +128,7 @@ class ExeedApi:
     ) -> None:
         self._session = session
         self.vin = vin
-        self.eapp_token = eapp_token
+        self.eapp_token = normalize_token(eapp_token)
         self.sdk_token = sdk_token
         self.user_id = user_id
 
@@ -149,7 +157,7 @@ class ExeedApi:
         }
         headers = {
             "Content-Type": "application/json; charset=utf-8",
-            "Authorization": "Bearer " + self.eapp_token,
+            "Authorization": "Bearer " + normalize_token(self.eapp_token),
             "terminal-type": "android",
             "enterpriseIdentity": "1",
             "source": "EXEED",

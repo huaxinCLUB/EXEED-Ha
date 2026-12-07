@@ -7,8 +7,10 @@
       },
       "token": {
         "title": "eApp token",
-        "description": "粘贴 App 的 eApp 访问 token（JWT）。{hint}",
-        "data": { "eapp_token": "eApp token" }
+        "description": "Paste the eApp access token (JWT, a long string starting with eyJ). No \"Bearer \" prefix needed; if present it is stripped automatically. {hint}",
+        "data": {
+          "eapp_token": "eApp token"
+        }
       }
     },
     "error": {
@@ -25,7 +27,9 @@
     "step": {
       "init": {
         "title": "轮询设置",
-        "data": { "update_interval": "刷新间隔（秒）" }
+        "data": {
+          "update_interval": "刷新间隔（秒）"
+        }
       }
     }
   }

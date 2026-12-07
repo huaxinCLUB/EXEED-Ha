@@ -7,7 +7,7 @@
       },
       "token": {
         "title": "eApp token",
-        "description": "粘贴 App 的 eApp 访问 token（JWT）。{hint}",
+        "description": "粘贴 App 的 eApp 访问 token（JWT，以 eyJ 开头的长串）。不需要带 \"Bearer \" 前缀；带了也会自动去掉。{hint}",
         "data": {
           "eapp_token": "eApp token"
         }

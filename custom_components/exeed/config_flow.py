@@ -12,7 +12,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import selector
 
-from .api import ExeedApi, ExeedError
+from .api import ExeedApi, normalize_token, ExeedError
 from .const import (
     CONF_EAPP_TOKEN,
     CONF_MOBILE,
@@ -42,7 +42,7 @@ class ExeedConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """eApp token based setup (the only path verified end-to-end today)."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            token = user_input[CONF_EAPP_TOKEN].strip()
+            token = normalize_token(user_input[CONF_EAPP_TOKEN])
             session = async_get_clientsession(self.hass)
             api = ExeedApi(session, vin="", eapp_token=token)
             try:

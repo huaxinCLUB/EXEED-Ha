@@ -39,6 +39,17 @@ def test_signatures() -> None:
     check(sig.isupper(), "eApp 签名为大写")
 
 
+def test_token_normalize() -> None:
+    print("[4] token 输入容错")
+    from api import normalize_token
+
+    raw = "eyJhbGciOi.eyJhdWQiOi.signature"
+    check(normalize_token(raw) == raw, "裸 token 原样保留")
+    check(normalize_token("Bearer " + raw) == raw, "去掉 Bearer 前缀")
+    check(normalize_token(' "Bearer  ' + raw + ' " ') == raw, "去掉引号/空格/多余 Bearer")
+    check(normalize_token(None) == "", "None 安全")
+
+
 def test_mapping() -> None:
     print("[3] 字段映射（119 字段）")
     fx = json.loads((ROOT / "tests" / "fixtures" / "samples.json").read_text("utf-8"))
@@ -74,6 +85,7 @@ def test_mapping() -> None:
 def main() -> int:
     test_signatures()
     test_mapping()
+    test_token_normalize()
     print()
     if FAILS:
         print(f"FAILED ({len(FAILS)}): " + "; ".join(FAILS))
