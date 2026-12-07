@@ -1,5 +1,9 @@
 # 星途 EXEED · Home Assistant 只读车况集成
 
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Tests](https://github.com/huaxinCLUB/EXEED-Ha/actions/workflows/tests.yml/badge.svg)](https://github.com/huaxinCLUB/EXEED-Ha/actions/workflows/tests.yml)
+[![License: PolyForm NC](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue)](LICENSE)
+
 把星途（EXEED）车辆的电量、油量、续航、里程、胎压、门窗锁状态等**只读**数据接入 Home Assistant。
 
 > 本项目**只读**：不包含解锁、开空调、寻车、启动等任何写操作指令。

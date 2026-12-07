@@ -3,9 +3,12 @@
   "name": "星途 EXEED",
   "codeowners": [],
   "config_flow": true,
-  "documentation": "https://github.com/example/exeed-ha",
+  "documentation": "https://github.com/huaxinCLUB/EXEED-Ha",
   "iot_class": "cloud_polling",
-  "loggers": ["custom_components.exeed"],
+  "loggers": [
+    "custom_components.exeed"
+  ],
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.1",
+  "issue_tracker": "https://github.com/huaxinCLUB/EXEED-Ha/issues"
 }
