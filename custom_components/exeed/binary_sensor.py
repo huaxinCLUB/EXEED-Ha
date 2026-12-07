@@ -1,6 +1,8 @@
 """Binary sensor platform for 星途 EXEED."""
 from __future__ import annotations
 
+import logging
+
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -9,6 +11,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .entity import ExeedEntity
 from .mapping import ENTITIES
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -22,6 +26,7 @@ async def async_setup_entry(
         if e["kind"] == "binary"
     ]
     async_add_entities(entities)
+    _LOGGER.debug("exeed: 注册 %d 个 binary_sensor 实体", len(entities))
 
 
 class ExeedBinarySensor(ExeedEntity, BinarySensorEntity):

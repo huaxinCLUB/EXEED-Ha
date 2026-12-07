@@ -1,6 +1,8 @@
 """Sensor platform for 星途 EXEED."""
 from __future__ import annotations
 
+import logging
+
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -10,7 +12,7 @@ from .const import DOMAIN
 from .entity import ExeedEntity
 from .mapping import ENTITIES
 
-GROUPS = (1, 2, 3)
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -24,6 +26,7 @@ async def async_setup_entry(
         if e["kind"] == "sensor"
     ]
     async_add_entities(entities)
+    _LOGGER.debug("exeed: 注册 %d 个 sensor 实体", len(entities))
 
 
 class ExeedSensor(ExeedEntity, SensorEntity):

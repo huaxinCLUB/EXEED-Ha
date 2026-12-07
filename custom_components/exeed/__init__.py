@@ -44,6 +44,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "device_info": device_info,
     }
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _LOGGER.info(
+        "星途 %s 已加载：车况字段 %d 个，实体平台 %s",
+        vin[-6:],
+        len(coordinator.data or {}),
+        ", ".join(p.value for p in PLATFORMS),
+    )
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
