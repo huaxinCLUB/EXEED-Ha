@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.5
+- 修复「实体全部不可用 / 集成不再提供此实体」：`_attr_extra_state_attributes` 在 HA 2026.x 只有类型注解、无默认值，未赋值时访问抛 `AttributeError` 导致实体添加失败；改用自有属性字典 + `getattr` 兜底
+- 修复「车辆数据时间」实体：云端返回的是不带时区的本地时间，HA timestamp 实体要求带时区，现按 HA 配置时区补全
+- `available` / `native_value` 增加异常兜底，单个字段异常不再连累整批实体
+- device_tracker 改为 `CoordinatorEntity` 子类并返回 `SourceType.GPS`
+
 ## v0.2.4
 - 仓库发布自动化：push tag 时自动生成 GitHub Release（HACS 据此显示版本号）
 - 新增 CHANGELOG

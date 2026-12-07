@@ -29,8 +29,9 @@ class ExeedEntity(CoordinatorEntity):
             self._attr_device_class = entity["device_class"]
         if entity.get("state_class"):
             self._attr_state_class = entity["state_class"]
-        if entity.get("extra"):
-            self._attr_extra_state_attributes = {ATTR_CONFIRMED: False}
+        # 不要依赖 HA 的 _attr_extra_state_attributes：2026.x 起它只有类型注解、
+        # 没有类级默认值，未赋值时访问会抛 AttributeError（曾导致实体添加失败）。
+        self._exeed_attrs: dict = {}
         self._attr_device_info = device
 
     @property
@@ -47,7 +48,10 @@ class ExeedEntity(CoordinatorEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self.native_value is not None
+        try:
+            return super().available and self.native_value is not None
+        except Exception:  # noqa: BLE001 - 单个实体解析失败不应影响整体
+            return False
 
     @property
     def native_value(self):
@@ -57,7 +61,8 @@ class ExeedEntity(CoordinatorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         _state, attrs = to_state(self._entity, self._payload)
-        base = dict(self._attr_extra_state_attributes or {})
+        base = dict(getattr(self, "_attr_extra_state_attributes", None) or {})
+        base.update(self._exeed_attrs)
         base.update(attrs)
         if self._entity.get("extra"):
             base["note"] = self._entity["extra"]

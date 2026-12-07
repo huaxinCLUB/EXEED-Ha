@@ -27,7 +27,7 @@
 | 一个 HA 自定义集成（`custom_components/exeed`） | 官方 SDK |
 | 只读车况实体：41 个默认启用（sensor/binary_sensor）+ 1 个 device_tracker，另有 78 个高级字段默认禁用 | 车控工具 |
 | 云端轮询（Cloud Polling） | 本地 CAN/OBD 接入 |
-| 需要一次性的 eApp token（约 2 年有效） | 无需配置的即插即用 |
+| 需要一次性的 eApp token（约 30 天有效，过期需重新抓） | 无需配置的即插即用 |
 
 ---
 
@@ -36,7 +36,7 @@
 - **119 个车况字段**的只读解析，全部暴露为实体：41 个默认启用，78 个高级/内部字段默认禁用（装好不刷屏，需要时在实体设置里手动启用）
 - 语义未证实的枚举**不瞎翻译**：实体名带 `(待确认)`，原始值放 `raw_value` 属性
 - `DataUpdateCoordinator` 统一轮询，所有实体共享一次请求
-- **token 全生命周期管理**：`sdk_token`（12 天）自动刷新、eApp token 每 6 小时保活、到期前 30 天日志预警、失效触发 reauth
+- **token 全生命周期管理**：`sdk_token`（12 天）自动刷新、eApp token 每 6 小时保活、到期前 7 天日志预警、失效触发 reauth
 - 网络异常退避重试，token 失效才抛 `ConfigEntryAuthFailed`
 - `diagnostics` 默认脱敏（token/VIN/坐标/签名一律打码）
 - 零第三方依赖（只用 Home Assistant 自带的 `aiohttp`）
@@ -81,7 +81,7 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 
 ## 配置：获取 eApp token
 
-当前版本需要手动粘贴一次 eApp token（有效期约 **2 年**）。
+当前版本需要手动粘贴一次 eApp token（有效期约 **30 天**，以 JWT 里的 `exp` 为准）。
 
 1. 打开手机 App「星途」并登录，确保能看到车况
 2. 用抓包工具（如 Reqable、Charles、mitmproxy）抓 `https://eapp-gw.lionaitech.com` 的请求
@@ -291,8 +291,8 @@ HA 集成
 ### Token 生命周期
 
 ```
-eApp token（约 2 年）
-   └─ 每 6 小时保活 / 到期前 30 天预警 / 失效 → reauth
+eApp token（约 30 天）
+   └─ 每 6 小时保活 / 到期前 7 天预警 / 失效 → reauth
         └─ sdk_token（12 天）—— 车况请求用
              └─ 到期前 1 小时自动刷新
 ```
@@ -320,7 +320,7 @@ eApp token（约 2 年）
 
 ## 已知限制
 
-1. **首次认证未闭环**：短信验证码登录的入口还没找到，目前需要粘贴一次 eApp token（约 2 年有效）
+1. **首次认证未闭环**：短信验证码登录的入口还没找到，目前需要粘贴一次 eApp token（约 30 天有效，需定期更新）
 2. **接口非官方**：云端升级后签名/端点可能失效
 3. **枚举语义部分未证实**：如 `chargingFlag=3`、`gearState=10` 的真实含义需要实车对照
 4. **仅验证过星纪元 ES 增程**（`exceed-star` 品牌 / `400253366666659811` appId）
@@ -370,7 +370,7 @@ python3 tools/verify_capture.py capture.txt
 ## 常见问题
 
 **Q：eApp token 会过期吗？**
-约 2 年。集成每 6 小时调用一次续期接口，并在到期前 30 天写日志提醒；失效后会走 reauth 重新配置。
+约 30 天（实测 `exp` 距签发约 25–30 天）。集成每 6 小时调用一次续期接口，并在到期前 7 天写日志提醒；失效后在集成页面重新认证即可。
 
 **Q：数据一直不更新？**
 看实体「车辆数据时间」——它表示车辆**最后一次上报**的时间，而「systemDatetime」是服务端当前时间。车辆休眠或离线时数据不会变，这与官方 App 表现一致；轮询只读云端缓存，**不会唤醒车辆**。
@@ -388,7 +388,7 @@ python3 tools/verify_capture.py capture.txt
 它们是多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、内部量（充电桩电压、电池绝缘）、哨兵值或语义未证的字段。默认禁用是为了让实体列表保持清爽；需要时在实体设置里手动启用，数据本来就在每次轮询里。
 
 **Q：为什么必须手动填一次 token？**
-星途账号的登录接口在 App 运行时动态拼接，静态分析拿不到；目前只能从自己的 App 抓一次 token（有效期约 2 年）。后续若补上短信登录，就不需要这一步了。
+星途账号的登录接口在 App 运行时动态拼接，静态分析拿不到；目前只能从自己的 App 抓一次 token（有效期约 30 天，过期需再抓一次）。后续若补上短信登录，就不需要这一步了。
 
 ---
 

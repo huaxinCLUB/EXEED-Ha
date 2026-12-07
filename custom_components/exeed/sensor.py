@@ -40,13 +40,26 @@ class ExeedSensor(ExeedEntity, SensorEntity):
     @property
     def native_value(self):
         if self._entity.get("device_class") == "timestamp":
-            raw = self._payload.get(self._entity["key"])
-            if not raw:
-                return None
-            from homeassistant.util import dt as dt_util
+            return self._parse_timestamp()
+        try:
+            return super().native_value
+        except Exception:  # noqa: BLE001
+            return None
 
-            return dt_util.parse_datetime(str(raw).replace(" ", "T"))
-        return super().native_value
+    def _parse_timestamp(self):
+        """云端给的是本地时间字符串（无时区），HA 要求带时区的 datetime。"""
+        raw = self._payload.get(self._entity["key"])
+        if not raw:
+            return None
+        from homeassistant.util import dt as dt_util
+
+        value = dt_util.parse_datetime(str(raw).replace(" ", "T"))
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            tz = dt_util.get_time_zone(getattr(self.hass.config, "time_zone", None))
+            value = value.replace(tzinfo=tz or dt_util.UTC)
+        return value
 
     @property
     def icon(self):

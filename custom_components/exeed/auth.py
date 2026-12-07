@@ -16,7 +16,7 @@ from .const import PATH_RENEWAL
 _LOGGER = logging.getLogger(__name__)
 
 KEEPALIVE_INTERVAL = 6 * 3600  # 每 6 小时尝试一次会话保活
-WARN_DAYS_LEFT = 30
+WARN_DAYS_LEFT = 7  # 星途 eApp token 实测只有约 30 天
 
 
 def token_info(token: str) -> dict[str, Any]:
