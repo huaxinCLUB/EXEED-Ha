@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.4
+- 仓库发布自动化：push tag 时自动生成 GitHub Release（HACS 据此显示版本号）
+- 新增 CHANGELOG
+
 ## v0.2.3
 - 诊断信息增强：新增 `coordinator`（`last_update_success` / `last_exception` / 刷新间隔 / token 到期时间）与 `entities`（总数、启用数、前 12 个状态）两段
 - 加载成功时输出 INFO 日志（字段数 + 已加载平台），便于排查「实体不出数」

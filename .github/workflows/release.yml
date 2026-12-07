@@ -1,11 +1,18 @@
 name: Release
 
-# HACS 读取「版本号」靠的是 GitHub Release，而不是 git tag。
-# 所以每次打 tag 都要自动创建一个 Release，否则 HACS 会显示 commit hash。
+# HACS 的「版本号」来自 GitHub Release，而不是 git tag；
+# 没有 Release 时 HACS 只能显示 commit hash。
+# 本工作流：① 每次推 v* tag 自动建 Release；② 手动 Run workflow 可批量补建历史 tag 的 Release。
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "要补建 Release 的 tag，空格分隔"
+        required: true
+        default: "v0.1.0 v0.2.0 v0.2.1 v0.2.2 v0.2.3"
 
 permissions:
   contents: write
@@ -15,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Package integration
         run: |
@@ -23,10 +32,21 @@ jobs:
           cd ..
           ls -lh exeed.zip
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
-          generate_release_notes: true
-          files: exeed.zip
+      - name: Create releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAGS="${{ github.event.inputs.tags }}"
+          else
+            TAGS="${{ github.ref_name }}"
+          fi
+          for t in $TAGS; do
+            if gh release view "$t" >/dev/null 2>&1; then
+              echo "release $t already exists, skip"
+            else
+              gh release create "$t" --title "$t" --generate-notes exeed.zip
+              echo "created release $t"
+            fi
+          done
