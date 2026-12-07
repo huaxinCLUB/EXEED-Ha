@@ -47,7 +47,7 @@
 | 车况读取（119 字段） | ✅ 已验证 | 线上实测 200，`tests/test_live.py` |
 | `sdk_token` 自动刷新 | ✅ 已验证 | `sdk/refreshToken` 直接返回 NTSP token，无需手机 |
 | 公告牌/配置类接口 | ✅ 已验证 | eApp 网关签名 26/26 |
-| 短信验证码登录 | ⚠️ 未闭环 | 未找到星途的短信登录入口（ENEXED 原生登录页调用路径未知） |
+| 短信验证码登录 | ⚠️ 未闭环 | 未找到星途的短信登录入口（EXEED 原生登录页调用路径未知） |
 | 首次认证 | ⚠️ 需粘贴一次 eApp token | 见下文「获取 token」 |
 | 枚举语义（充电状态、挡位、电池状态等） | ⚠️ 未证实 | 名字带 `(待确认)`，需要实车场景对照 |
 
@@ -250,35 +250,32 @@ python3 tools/verify_capture.py capture.txt
 
 ---
 
-## 路线图
+## 常见问题
 
-- [ ] 打通短信验证码登录（纯云端首次认证）
-- [ ] 用实车场景证实枚举语义（充电状态、挡位、电池状态、车窗）
-- [ ] 更多车型适配（不同 `brand` / `appId`）
-- [ ] 实体分组与默认启用策略
-- [ ] 加入 HACS 默认仓库
+**Q：eApp token 会过期吗？**
+约 2 年。集成每 6 小时调用一次续期接口，并在到期前 30 天写日志提醒；失效后会走 reauth 重新配置。
 
----
+**Q：数据一直不更新？**
+看实体「车辆数据时间」——它表示车辆**最后一次上报**的时间，而「systemDatetime」是服务端当前时间。车辆休眠或离线时数据不会变，这与官方 App 表现一致；轮询只读云端缓存，**不会唤醒车辆**。
 
-## 致谢
+**Q：响应里有 119 个字段，为什么只做了 41 个实体？**
+重复口径（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、哨兵值（65535）、内部量（充电桩电压、电池绝缘）、按次清零的行程统计都被过滤掉了。语义未证实的枚举仍然保留为实体，但名字带 `(待确认)`，原始值放在 `raw_value` 属性里。
 
-思路与部分端点参考了以下开源项目：
+**Q：会不会让车机耗电或导致账号异常？**
+不会。取的是云端缓存，不唤醒车辆；默认 60 秒一次，可在集成选项里调（最小 30 秒）。
 
-- [cumtwjq/chery-arrizo8-ha](https://github.com/cumtwjq/chery-arrizo8-ha) — 奇瑞集团车型的 HA 只读集成
-- [zyl2135938034-ops/chery-linker](https://github.com/zyl2135938034-ops/chery-linker) — 奇瑞车控 App
-- [jiuzihe36/chery-auto-task](https://github.com/jiuzihe36/chery-auto-task) — 奇瑞积分自动化
-
-本项目与上述项目均无隶属关系。
+**Q：为什么必须手动填一次 token？**
+星途账号的登录接口在 App 运行时动态拼接，静态分析拿不到；目前只能从自己的 App 抓一次 token（有效期约 2 年）。后续若补上短信登录，就不需要这一步了。
 
 ---
-
-## 发布到 GitHub 前
-
-1. 把 `custom_components/exeed/manifest.json` 里的 `documentation` 改成你的仓库地址
-2. 在 HACS 里添加自定义存储库（仓库根目录必须包含 `custom_components/` 与 `hacs.json`）
-3. 首次发布会自动跑 `tests/test_offline.py`（见 `.github/workflows/tests.yml`）
-4. 再次确认没有把 `capture.txt`、`*_token.txt`、`work/` 提交上去（`.gitignore` 已覆盖）
 
 ## License
 
-[MIT](LICENSE)
+本项目采用 [PolyForm Noncommercial License 1.0.0](LICENSE)：**允许个人使用、研究、修改和再分发，禁止任何商业用途。**
+
+- ✅ 自己家用、改代码、分享给朋友、写文章/拍视频
+- ✅ 非营利组织、教育机构、公共研究机构使用
+- ❌ 打包进商业产品、做成收费服务、或以任何形式售卖
+- 商业授权请联系作者
+
+> 严格来说这属于 *source-available* 而不是 OSI 认可的开源协议——因为限制了商业用途。
