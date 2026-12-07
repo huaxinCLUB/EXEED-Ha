@@ -21,7 +21,7 @@
 | 是 | 不是 |
 |---|---|
 | 一个 HA 自定义集成（`custom_components/exeed`） | 官方 SDK |
-| 只读车况传感器（30 个 sensor、11 个 binary_sensor、1 个 device_tracker） | 车控工具 |
+| 只读车况实体：41 个默认启用（sensor/binary_sensor）+ 1 个 device_tracker，另有 78 个高级字段默认禁用 | 车控工具 |
 | 云端轮询（Cloud Polling） | 本地 CAN/OBD 接入 |
 | 需要一次性的 eApp token（约 2 年有效） | 无需配置的即插即用 |
 
@@ -29,7 +29,7 @@
 
 ## 特性
 
-- **119 个车况字段**的只读解析，暴露为 41 个实体
+- **119 个车况字段**的只读解析，全部暴露为实体：41 个默认启用，78 个高级/内部字段默认禁用（装好不刷屏，需要时在实体设置里手动启用）
 - 语义未证实的枚举**不瞎翻译**：实体名带 `(待确认)`，原始值放 `raw_value` 属性
 - `DataUpdateCoordinator` 统一轮询，所有实体共享一次请求
 - **token 全生命周期管理**：`sdk_token`（12 天）自动刷新、eApp token 每 6 小时保活、到期前 30 天日志预警、失效触发 reauth
@@ -92,7 +92,11 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 
 ## 实体清单
 
-一共 41 个实体。⚠️ 表示语义尚未在实车上证实，实体名带 `(待确认)`，原始值见 `raw_value` 属性。
+一共 **119 个实体**：下面三张表是 41 个**默认启用**的常用实体，最后一张是 78 个**默认禁用**的高级字段。
+
+⚠️ 表示语义尚未在实车上证实，实体名带 `(待确认)`，原始值见 `raw_value` 属性。
+
+> 想启用高级字段：设置 → 设备与服务 → 星途 → 实体 → 选中设备 → 勾选「显示已禁用实体」→ 点开目标实体 → 启用。
 
 ### 基础车况（18）
 
@@ -151,6 +155,108 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 | 主驾设定温度 ⚠️ | `lAreaTemp` | sensor | °C |
 
 另有一个 `device_tracker` 实体（车辆位置，`source_type: gps`）。
+
+### 高级 / 内部字段（78，默认禁用）
+
+这些字段大多是多口径冗余、哨兵值（`65535`）、内部量或语义未证实的枚举。默认禁用，避免实体列表被刷屏；数据仍然每次轮询都返回，启用后立即有值。
+
+#### 续航、能耗与里程（多口径原始值）（30）
+
+| 实体 | 字段 | 类型 | 单位 |
+|---|---|---|---|
+| 交流充电电压 ⚠️ | `acVoltage` | sensor | V |
+| 交流充电电流 ⚠️ | `acCurrent` | sensor | A |
+| 充电后平均电耗 ⚠️ | `afterChargingAverageEnergy` | sensor | kWh/100km |
+| 充电后行驶里程 ⚠️ | `afterChargingMileage` | sensor | km |
+| 充电桩电压 ⚠️ | `chargingStationVoltage` | sensor | V |
+| 充电桩电流 ⚠️ | `chargingStationCurrent` | sensor | A |
+| 加油后平均能耗 ⚠️ | `afterAddOilAverageEnergy` | sensor | L/100km |
+| 加油后行驶里程 ⚠️ | `afterAddOilMileage` | sensor | km |
+| 平均油耗(增程) ⚠️ | `averageFuelRev` | sensor | L/100km |
+| 平均油耗(增程,原始精度) ⚠️ | `averageFuelRevNew` | sensor | L/100km |
+| 平均电耗(原始精度) ⚠️ | `averageElectricityNew` | sensor | kWh/100km |
+| 燃油续航(旧口径) ⚠️ | `fuelMileage` | sensor | km |
+| 燃油续航·CLTC ⚠️ | `fuelMileageCltc` | sensor | km |
+| 燃油续航·CLTC(VCU) ⚠️ | `vcuFuelMileageCltc` | sensor | km |
+| 燃油续航·WLTC ⚠️ | `fuelMileageWltc` | sensor | km |
+| 燃油续航·WLTC(VCU) ⚠️ | `vcuFuelMileageWltc` | sensor | km |
+| 燃油里程 ⚠️ | `oilOdometer` | sensor | km |
+| 电池包绝缘电阻 ⚠️ | `batteryPackInsulation` | sensor | — |
+| 纯电续航(旧口径) ⚠️ | `electricitymileage` | sensor | km |
+| 纯电续航·CLTC(VCU) ⚠️ | `vcuElectricitymileageCltc` | sensor | km |
+| 纯电续航·CLTC(旧口径) ⚠️ | `electricitymileageCltc` | sensor | km |
+| 纯电续航·WLTC(VCU) ⚠️ | `vcuElectricitymileageWltc` | sensor | km |
+| 纯电续航·WLTC(旧口径) ⚠️ | `electricitymileageWltc` | sensor | km |
+| 综合续航 ⚠️ | `comprehensiveMileage` | sensor | km |
+| 综合续航·CLTC ⚠️ | `comprehensiveMileageCltc` | sensor | km |
+| 综合续航·WLTC ⚠️ | `comprehensiveMileageWltc` | sensor | km |
+| 能量分配·低压 ⚠️ | `afterEnergyLowVoltageRate` | sensor | % |
+| 能量分配·其他 ⚠️ | `afterEnergyOtherRate` | sensor | % |
+| 能量分配·空调 ⚠️ | `afterEnergyThermalRate` | sensor | % |
+| 能量分配·行驶 ⚠️ | `afterEnergyTravelRate` | sensor | % |
+
+#### 胎压/胎温冗余（bar 与 kPa 双口径）（12）
+
+| 实体 | 字段 | 类型 | 单位 |
+|---|---|---|---|
+| 右前胎压(bar) ⚠️ | `rFrontTyre` | sensor | bar |
+| 右前胎压告警标记 ⚠️ | `rFrontTyreCall` | sensor | — |
+| 右前胎温 ⚠️ | `rFrontTyreTemp` | sensor | °C |
+| 右后胎压(bar) ⚠️ | `rRearTyre` | sensor | bar |
+| 右后胎压告警标记 ⚠️ | `rRearTyreCall` | sensor | — |
+| 右后胎温 ⚠️ | `rRearTyreTemp` | sensor | °C |
+| 左前胎压(bar) ⚠️ | `lFrontTyre` | sensor | bar |
+| 左前胎压告警标记 ⚠️ | `lFrontTyreCall` | sensor | — |
+| 左前胎温 ⚠️ | `lFrontTyreTemp` | sensor | °C |
+| 左后胎压(bar) ⚠️ | `lRearTyre` | sensor | bar |
+| 左后胎压告警标记 ⚠️ | `lRearTyreCall` | sensor | — |
+| 左后胎温 ⚠️ | `lRearTyreTemp` | sensor | °C |
+
+#### 座椅、加热与车身内部状态（33）
+
+| 实体 | 字段 | 类型 | 单位 |
+|---|---|---|---|
+| 上电计时状态 ⚠️ | `powerOnCountingStatus` | sensor | — |
+| 中排座椅加热 ⚠️ | `mSeatHeatingState2` | sensor | — |
+| 中排座椅通风 ⚠️ | `mSeatVentilateState2` | sensor | — |
+| 主驾座椅加热 ⚠️ | `dSeatHeatingState` | sensor | — |
+| 主驾座椅通风 ⚠️ | `dSeatVentilateState` | sensor | — |
+| 前备箱 ⚠️ | `frontTrunkState` | binary | — |
+| 前风挡加热 ⚠️ | `fWinHeatingState` | binary | — |
+| 副驾座椅加热 ⚠️ | `pSeatHeatingState` | sensor | — |
+| 副驾座椅通风 ⚠️ | `pSeatVentilateState` | sensor | — |
+| 右后座椅加热 ⚠️ | `rSeatHeatingState2` | sensor | — |
+| 右后座椅通风 ⚠️ | `rSeatVentilateState2` | sensor | — |
+| 后备箱锁 ⚠️ | `trunkLock` | binary | — |
+| 后视镜加热 ⚠️ | `rearviewMirrorHeatingState` | binary | — |
+| 后风挡加热 ⚠️ | `rWinHeatingState` | binary | — |
+| 哨兵模式 ⚠️ | `sentinelMode` | sensor | — |
+| 尾翼状态 ⚠️ | `carSpoilerState` | sensor | — |
+| 尾门动作状态 ⚠️ | `liftgateOperateState` | sensor | — |
+| 左后座椅加热 ⚠️ | `lSeatHeatingState2` | sensor | — |
+| 左后座椅通风 ⚠️ | `lSeatVentilateState2` | sensor | — |
+| 手套箱 ⚠️ | `gloveBoxState` | binary | — |
+| 指令执行时间 ⚠️ | `carExecuteTime` | sensor | — |
+| 方向盘加热 ⚠️ | `steeringWheelState` | binary | — |
+| 方向盘加热档位 ⚠️ | `steerWheelHeatLevel` | sensor | — |
+| 电量提醒标记 ⚠️ | `electricityCall` | sensor | — |
+| 直流充电枪 ⚠️ | `chargingGunDc` | binary | — |
+| 空气净化 ⚠️ | `airPur` | sensor | — |
+| 车况类型标记 ⚠️ | `conditionTypeFlag` | sensor | — |
+| 车架号 | `vin` | sensor | — |
+| 车辆就绪ID ⚠️ | `carReadyId` | sensor | — |
+| 车辆就绪状态 ⚠️ | `carReadyStatus` | sensor | — |
+| 车辆最后上报时间 | `time` | sensor | — |
+| 遮阳帘动作状态 ⚠️ | `sunshadeMoveState` | sensor | — |
+| 高压系统状态 ⚠️ | `hVoltageState` | sensor | — |
+
+#### 状态标记与时间（3）
+
+| 实体 | 字段 | 类型 | 单位 |
+|---|---|---|---|
+| 充电后平均车速 ⚠️ | `afterChargingAverageSpeed` | sensor | km/h |
+| 加油后平均车速 ⚠️ | `afterAddOilAverageSpeed` | sensor | km/h |
+| 平均能量损耗 ⚠️ | `avgEnergyLoss` | sensor | kWh/100km |
 
 ---
 
@@ -263,6 +369,9 @@ python3 tools/verify_capture.py capture.txt
 
 **Q：会不会让车机耗电或导致账号异常？**
 不会。取的是云端缓存，不唤醒车辆；默认 60 秒一次，可在集成选项里调（最小 30 秒）。
+
+**Q：为什么有 78 个实体是禁用的？**
+它们是多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、内部量（充电桩电压、电池绝缘）、哨兵值或语义未证的字段。默认禁用是为了让实体列表保持清爽；需要时在实体设置里手动启用，数据本来就在每次轮询里。
 
 **Q：为什么必须手动填一次 token？**
 星途账号的登录接口在 App 运行时动态拼接，静态分析拿不到；目前只能从自己的 App 抓一次 token（有效期约 2 年）。后续若补上短信登录，就不需要这一步了。

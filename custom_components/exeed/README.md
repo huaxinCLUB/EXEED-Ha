@@ -15,7 +15,7 @@ custom_components/exeed/
 ├── config_flow.py     # 配置 / 选项 / reauth
 ├── const.py           # 端点与 App 级常量
 ├── coordinator.py     # DataUpdateCoordinator
-├── mapping.py         # 119 字段 → 41 实体
+├── mapping.py         # 119 字段 → 119 实体（41 默认启用 / 78 高级默认禁用）
 ├── entity.py          # 实体基类
 ├── sensor.py
 ├── binary_sensor.py

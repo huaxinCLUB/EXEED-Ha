@@ -44,7 +44,13 @@ def test_mapping() -> None:
     fx = json.loads((ROOT / "tests" / "fixtures" / "samples.json").read_text("utf-8"))
     status = fx["status"]
     check(mapping.FIELD_COUNT >= 100, f"字段表覆盖 {mapping.FIELD_COUNT} 个字段")
-    check(len(mapping.ENTITIES) == 41, f"实体数 {len(mapping.ENTITIES)}")
+    enabled = [e for e in mapping.ENTITIES if not e.get("disabled", False)]
+    disabled = [e for e in mapping.ENTITIES if e.get("disabled", False)]
+    check(len(mapping.ENTITIES) == 119, f"实体总数 {len(mapping.ENTITIES)}")
+    check(len(enabled) == 41, f"默认启用 {len(enabled)} 个")
+    check(len(disabled) == 78, f"默认禁用（高级）{len(disabled)} 个")
+    check({e["key"] for e in mapping.ENTITIES} == set(status),
+          "119 个字段全部有实体定义（含默认禁用的高级字段）")
 
     got = {e["key"]: mapping.to_state(e, status) for e in mapping.ENTITIES}
     check(got["electricitySurplus"][0] == 71, "剩余电量 71%")
@@ -58,6 +64,11 @@ def test_mapping() -> None:
     check(str(got["chargingFlag"][0]) == "3", "未证实字段保留原始值")
     attrs = got["chargingFlag"][1]
     check(attrs.get("semantics_confirmed") is False, "未证实语义打 confirmed=False")
+    check(got["comprehensiveMileage"][0] is None, "哨兵值 65535 视为未知")
+    check(got["lFrontTyre"][0] == 2.4, "高级字段：左前胎压 2.4 bar")
+    check(got["time"][0] == "2026-01-01 00:00:00", "车辆最后上报时间")
+    adv = next(e for e in mapping.ENTITIES if e["key"] == "comprehensiveMileage")
+    check(adv.get("disabled") is True, "高级实体带 disabled=True")
 
 
 def main() -> int:

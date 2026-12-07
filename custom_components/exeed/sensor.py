@@ -37,7 +37,7 @@ class ExeedSensor(ExeedEntity, SensorEntity):
     @property
     def native_value(self):
         if self._entity.get("device_class") == "timestamp":
-            raw = self._payload.get("systemDatetime")
+            raw = self._payload.get(self._entity["key"])
             if not raw:
                 return None
             from homeassistant.util import dt as dt_util
