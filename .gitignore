@@ -34,3 +34,4 @@ work/
 
 # uv 缓存
 .uvcache/
+.stub/
