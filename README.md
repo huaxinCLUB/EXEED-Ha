@@ -345,7 +345,7 @@ python3 tools/verify_capture.py capture.txt
 │   ├── config_flow.py     # 配置/选项/reauth
 │   ├── const.py           # 端点与 App 级常量
 │   ├── coordinator.py     # DataUpdateCoordinator
-│   ├── mapping.py         # 119 字段 → 41 实体（纯 Python，无 HA 依赖）
+│   ├── mapping.py         # 119 字段 → 119 实体（41 默认启用 / 78 高级默认禁用）
 │   ├── entity.py          # 实体基类
 │   ├── sensor.py / binary_sensor.py / device_tracker.py
 │   └── diagnostics.py     # 脱敏诊断
@@ -364,8 +364,8 @@ python3 tools/verify_capture.py capture.txt
 **Q：数据一直不更新？**
 看实体「车辆数据时间」——它表示车辆**最后一次上报**的时间，而「systemDatetime」是服务端当前时间。车辆休眠或离线时数据不会变，这与官方 App 表现一致；轮询只读云端缓存，**不会唤醒车辆**。
 
-**Q：响应里有 119 个字段，为什么只做了 41 个实体？**
-重复口径（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、哨兵值（65535）、内部量（充电桩电压、电池绝缘）、按次清零的行程统计都被过滤掉了。语义未证实的枚举仍然保留为实体，但名字带 `(待确认)`，原始值放在 `raw_value` 属性里。
+**Q：响应里有 119 个字段，实体也是 119 个吗？为什么打开后只看到 41 个？**
+实体定义是 119 个，但只有 41 个默认启用。其余 78 个是多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、哨兵值（65535）、内部量（充电桩电压、电池绝缘）和按次清零的行程统计，默认禁用避免实体列表被刷屏。启用方式：设置 → 设备与服务 → 星途 → 实体 → 勾选「显示已禁用实体」→ 点开目标实体 → 启用。
 
 **Q：会不会让车机耗电或导致账号异常？**
 不会。取的是云端缓存，不唤醒车辆；默认 60 秒一次，可在集成选项里调（最小 30 秒）。
