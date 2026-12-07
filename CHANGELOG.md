@@ -1,0 +1,23 @@
+# Changelog
+
+## v0.2.3
+- 诊断信息增强：新增 `coordinator`（`last_update_success` / `last_exception` / 刷新间隔 / token 到期时间）与 `entities`（总数、启用数、前 12 个状态）两段
+- 加载成功时输出 INFO 日志（字段数 + 已加载平台），便于排查「实体不出数」
+- 新增本次 tag 的自动 Release 流程
+
+## v0.2.2
+- 修复：粘贴带 `Bearer ` 前缀的 token 会被拼成 `Bearer Bearer` 导致 401；现在自动归一化
+- 文档：说明 JWT 结构（`eyJ` 出现两次是头部+载荷，属正常）
+
+## v0.2.1
+- `manifest.json` 指向真实仓库地址，补充 `issue_tracker`
+- README 增加 HACS / Actions / License 徽章
+
+## v0.2.0
+- 119 个车况字段全部暴露为实体：41 个默认启用，78 个高级字段默认禁用
+- 65535 等哨兵值识别为「未知」
+- 修复 timestamp 类实体误读 `systemDatetime` 的问题
+
+## v0.1.0
+- 首个可用版本：eApp token + 直连 TSP 读取车况（只读）
+- 两套签名（eApp SHA-256 / TSP HMAC-SHA256）实现与离线测试

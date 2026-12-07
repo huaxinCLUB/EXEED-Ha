@@ -1,0 +1,32 @@
+name: Release
+
+# HACS 读取「版本号」靠的是 GitHub Release，而不是 git tag。
+# 所以每次打 tag 都要自动创建一个 Release，否则 HACS 会显示 commit hash。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package integration
+        run: |
+          cd custom_components
+          zip -qr ../exeed.zip exeed
+          cd ..
+          ls -lh exeed.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: exeed.zip
