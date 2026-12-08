@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.2.7
+- 迁移：旧安装里 `disabled_by=INTEGRATION` 的实体（原 78 个高级字段）会自动重新启用一次；用户手动禁用的（`disabled_by=USER`）不受影响
+
 ## v0.2.6
 - 加入官方 App 图标：`brand/icon.png`、`brand/logo.png` 及深色变体（取自官方 APK 的启动图标）
 - 119 个实体全部默认启用（原 78 个高级字段默认禁用），方便逐项确认；不想看可在实体设置里禁用
