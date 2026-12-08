@@ -70,7 +70,7 @@ class ExeedSensor(ExeedEntity, SensorEntity):
             "oilSurplus": "mdi:gas-station",
             "odometer": "mdi:counter",
             "chargingFlag": "mdi:ev-station",
-            "inCarTemperature": "mdi:thermometer-car",
+            "inCarTemperature": "mdi:thermometer-auto",
             "vcuElectricitymileage": "mdi:map-marker-distance",
             "vcuFuelMileage": "mdi:gas-station-outline",
             "systemDatetime": "mdi:clock-outline",
@@ -80,32 +80,43 @@ class ExeedSensor(ExeedEntity, SensorEntity):
 
 
 class ExeedCoordinateSensor(ExeedEntity, SensorEntity):
-    """把云端返回的 lat/lon 拼成人类可读的坐标文本。
+    """车辆位置：优先显示逆地理编码出的中文地址，失败时退回 lat, lon。
 
-    device_tracker 的 state 是 HA 的区域判定（在家/离家），不会显示具体坐标；
-    这个实体用于在仪表盘上直接看到位置。
+    device_tracker 的 state 是 HA 的区域判定（在家/离家），不显示具体位置；
+    这个实体用于在仪表盘上直接看到「xx小区」这类地址。
     """
 
-    _attr_name = "车辆坐标"
+    _attr_name = "车辆地址"
     _attr_icon = "mdi:map-marker"
 
     def __init__(self, coordinator, entry, device) -> None:
         super().__init__(
             coordinator,
             entry,
-            {"key": "__coord", "name": "车辆坐标", "kind": "sensor", "confirmed": True},
+            {"key": "__coord", "name": "车辆地址", "kind": "sensor", "confirmed": True},
             device,
         )
         self._attr_unique_id = f"{entry.entry_id}___coord"
 
     @property
     def native_value(self):
+        if self.coordinator.address:
+            return self.coordinator.address
         payload = self._payload or {}
         lat = payload.get("lat")
         lon = payload.get("lon")
         if lat in (None, "") or lon in (None, ""):
             return None
         return f"{lat}, {lon}"
+
+    @property
+    def extra_state_attributes(self):
+        payload = self._payload or {}
+        return {
+            "latitude": payload.get("lat"),
+            "longitude": payload.get("lon"),
+            "geocoded": bool(self.coordinator.address),
+        }
 
     @property
     def available(self) -> bool:

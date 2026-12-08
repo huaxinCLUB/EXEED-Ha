@@ -28,7 +28,8 @@
       "init": {
         "title": "轮询设置",
         "data": {
-          "update_interval": "刷新间隔（秒）"
+          "update_interval": "刷新间隔（秒）",
+          "amap_key": "AMap Web Service key (optional, for reverse geocoding)"
         }
       }
     }

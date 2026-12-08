@@ -29,7 +29,8 @@
       "init": {
         "title": "轮询设置",
         "data": {
-          "update_interval": "刷新间隔（秒）"
+          "update_interval": "刷新间隔（秒）",
+          "amap_key": "高德 Web 服务 Key（可选，用于把坐标转成中文地址）"
         }
       }
     }

@@ -36,7 +36,7 @@
 
 ## 特性
 
-- **119 个车况字段**的只读解析，全部暴露为实体并默认启用（含多口径/内部字段，不想看可在实体设置里禁用），另有 `车辆坐标` 与 `device_tracker`
+- **119 个车况字段**的只读解析，全部暴露为实体并默认启用（含多口径/内部字段，不想看可在实体设置里禁用），另有 `车辆地址`（逆地理编码）与 `device_tracker`
 - 语义未证实的枚举**不瞎翻译**：实体名带 `(待确认)`，原始值放 `raw_value` 属性
 - `DataUpdateCoordinator` 统一轮询，所有实体共享一次请求
 - **token 全生命周期管理**：`sdk_token`（12 天）自动刷新、eApp token 每 6 小时保活、到期前 7 天日志预警、失效触发 reauth
@@ -106,7 +106,7 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 
 ## 实体清单
 
-一共 **119 个实体**（另加 `车辆坐标` 文本实体与 1 个 device_tracker）：**全部默认启用**。下面三张表是常用实体，最后一张是多口径/内部字段。
+一共 **119 个实体**（另加 `车辆地址` 文本实体与 1 个 device_tracker）：**全部默认启用**。下面三张表是常用实体，最后一张是多口径/内部字段。
 
 ⚠️ 表示语义尚未在实车上证实，实体名带 `(待确认)`，原始值见 `raw_value` 属性。
 
@@ -168,7 +168,14 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 | 总电流 ⚠️ | `totalCurrent` | sensor | A |
 | 主驾设定温度 ⚠️ | `lAreaTemp` | sensor | °C |
 
-另有一个 `device_tracker` 实体（车辆位置，`source_type: gps`）。
+另有一个 `device_tracker` 实体（车辆位置，`source_type: gps`），其属性里也带 `地址`。
+
+**车辆地址（逆地理编码）**：云端只给经纬度。集成会按「高德 Web 服务 → OSM Nominatim → BigDataCloud」顺序把坐标转成地址，所以默认情况下 `车辆地址` 大概率显示「xx市xx区…」这类行政区划。想要和官方 App 一样显示「xx小区」这种 POI 名，建议在集成选项里填一个免费的高德 Key：
+
+1. 打开 <https://lbs.amap.com/>，注册/登录后进「控制台 → 应用管理 → 我的应用」；
+2. 「创建新应用」→ 添加 Key，**服务平台选「Web 服务」**（不要选 Android/iOS，那是给 App SDK 用的）；
+3. 把生成的 Key 粘进「配置 → 高德 Web 服务 Key」；
+4. 保存后下一次刷新数据时地址就会更新（坐标没变则沿用缓存）。
 
 ### 高级 / 内部字段（78，已默认启用）
 
@@ -379,7 +386,7 @@ python3 tools/verify_capture.py capture.txt
 看实体「车辆数据时间」——它表示车辆**最后一次上报**的时间，而「systemDatetime」是服务端当前时间。车辆休眠或离线时数据不会变，这与官方 App 表现一致；轮询只读云端缓存，**不会唤醒车辆**。
 
 **Q：响应里有 119 个字段，实体也是 119 个吗？**
-是。v0.2.6 起 119 个实体全部默认启用（另加 `车辆坐标` 文本实体和 device_tracker）。多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、哨兵值（65535）、内部量和行程统计也在其中；嫌实体列表长，可在实体设置里逐个禁用。
+是。v0.2.6 起 119 个实体全部默认启用（另加 `车辆地址` 文本实体和 device_tracker）。多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、哨兵值（65535）、内部量和行程统计也在其中；嫌实体列表长，可在实体设置里逐个禁用。
 
 **Q：会不会让车机耗电或导致账号异常？**
 不会。取的是云端缓存，不唤醒车辆；默认 60 秒一次，可在集成选项里调（最小 30 秒）。
@@ -388,7 +395,8 @@ python3 tools/verify_capture.py capture.txt
 不用。集成会自动补上 `Authorization: Bearer <token>`；你粘贴 `Bearer eyJ...` 也可以，代码会先剥掉前缀再发。但不要粘成 `Bearer Bearer eyJ...`，那样会被服务端判 401。顺带说明：token 里 `eyJ` 出现两次是 JWT 的头部和载荷，属正常。
 
 **Q：车辆位置为什么显示「离家」而不是地址？**
-`device_tracker` 的 state 是 HA 按 zone 计算的结果（在家 / 离家 / 某个区域名），不是坐标文本，这是 HA 的通用行为。具体位置看两处：地图卡片上的车辆标记；或新加的 `sensor.车辆坐标`（值形如 `xx.xxxxxx, xx.xxxxxx`），`纬度`/`经度` 两个数值实体也在。云端只返回经纬度，不返回地址，所以不会显示「xx市xx路」。
+`device_tracker` 的 state 是 HA 按 zone 计算的结果（在家 / 离家 / 某个区域名），这是 HA 的通用行为。具体地址看 `车辆地址` 实体（v0.2.9 起支持逆地理编码）或 `device_tracker` 的 `地址` 属性；`纬度`/`经度` 两个数值实体和地图卡片上的车辆标记也都在。
+逆地理编码失败时会退回 `xx.xxxxxx, xx.xxxxxx` 这种坐标文本，不影响其它实体。
 
 **Q：为什么必须手动填一次 token？**
 星途账号的登录接口在 App 运行时动态拼接，静态分析拿不到；目前只能从自己的 App 抓一次 token（有效期约 30 天，过期需再抓一次）。后续若补上短信登录，就不需要这一步了。

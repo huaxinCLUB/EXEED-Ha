@@ -14,7 +14,13 @@ import time
 
 from .api import ExeedApi, ExeedAuthError, ExeedError
 from .auth import KEEPALIVE_INTERVAL, keepalive, needs_warning, token_info
-from .const import CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL, DOMAIN
+from .geocode import async_reverse_geocode
+from .const import (
+    CONF_AMAP_KEY,
+    CONF_UPDATE_INTERVAL,
+    DEFAULT_UPDATE_INTERVAL,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +42,9 @@ class ExeedCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.api = api
         self.vehicle: dict[str, Any] = {}
         self.failures = 0
+        self.amap_key = entry.options.get(CONF_AMAP_KEY, "")
+        self.address: str | None = None
+        self._address_key: tuple | None = None
         self._last_keepalive = 0.0
         self.token_info = token_info(api.eapp_token)
         if needs_warning(self.token_info):
@@ -49,6 +58,7 @@ class ExeedCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await self.api.async_refresh_sdk_token()
             data = await self.api.async_fetch_status()
             self.failures = 0
+            await self._async_update_address(data)
             await self._async_maybe_keepalive()
             return data
         except ExeedAuthError as err:
@@ -57,6 +67,7 @@ class ExeedCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await self.api.async_refresh_sdk_token()
                 data = await self.api.async_fetch_status()
                 self.failures = 0
+                await self._async_update_address(data)
                 return data
             except ExeedAuthError as err2:
                 raise ConfigEntryAuthFailed(str(err2)) from err2
@@ -65,6 +76,20 @@ class ExeedCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except ExeedError as err:
             self.failures += 1
             raise UpdateFailed(str(err)) from err
+
+    async def _async_update_address(self, data: dict) -> None:
+        """车辆坐标不变就不重复逆地理编码。"""
+        lat, lon = data.get("lat"), data.get("lon")
+        if lat in (None, "") or lon in (None, ""):
+            return
+        key = (str(lat), str(lon))
+        if key == self._address_key and self.address:
+            return
+        self._address_key = key
+        address = await async_reverse_geocode(self.hass, lat, lon, self.amap_key)
+        if address:
+            self.address = address
+        _LOGGER.debug("exeed: 车辆地址 %s", self.address)
 
     async def _async_maybe_keepalive(self) -> None:
         """Touch the eApp session every few hours (best effort)."""

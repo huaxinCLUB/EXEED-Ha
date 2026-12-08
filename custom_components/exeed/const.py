@@ -37,6 +37,7 @@ CONF_CODE = "code"
 CONF_EAPP_TOKEN = "eapp_token"
 CONF_VIN = "vin"
 CONF_UPDATE_INTERVAL = "update_interval"
+CONF_AMAP_KEY = "amap_key"
 
 ATTR_RAW_VALUE = "raw_value"
 ATTR_CONFIRMED = "semantics_confirmed"

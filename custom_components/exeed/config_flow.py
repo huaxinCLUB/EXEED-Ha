@@ -14,6 +14,7 @@ from homeassistant.helpers import selector
 
 from .api import ExeedApi, normalize_token, ExeedError
 from .const import (
+    CONF_AMAP_KEY,
     CONF_EAPP_TOKEN,
     CONF_MOBILE,
     CONF_UPDATE_INTERVAL,
@@ -110,7 +111,11 @@ class ExeedOptionsFlow(config_entries.OptionsFlow):
                         CONF_UPDATE_INTERVAL,
                         default=self.entry.options.get(
                             CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
-                    ): vol.All(vol.Coerce(int), vol.Range(min=MIN_UPDATE_INTERVAL, max=3600))
+                    ): vol.All(vol.Coerce(int), vol.Range(min=MIN_UPDATE_INTERVAL, max=3600)),
+                    vol.Optional(
+                        CONF_AMAP_KEY,
+                        default=self.entry.options.get(CONF_AMAP_KEY, ""),
+                    ): str,
                 }
             ),
         )

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.9
+- 回退 v0.2.8 的「手动刷新」模式：轮询不会唤醒车辆，恢复定时轮询（默认 60 秒，可在选项调整）
+- 新增 `车辆地址`：把云端返回的经纬度逆地理编码成中文地址，`device_tracker` 属性里也带 `地址`；支持在选项里填高德 Web 服务 Key（不填则用 OSM 等公共服务兜底）
+- 修复 `车内温度` 实体图标（`mdi:thermometer-car` 不是有效图标，改为 `mdi:thermometer-auto`）
+- `车辆坐标` 实体更名为 `车辆地址`，原坐标值作为 `latitude`/`longitude` 属性保留
+
 ## v0.2.7
 - 迁移：旧安装里 `disabled_by=INTEGRATION` 的实体（原 78 个高级字段）会自动重新启用一次；用户手动禁用的（`disabled_by=USER`）不受影响
 
