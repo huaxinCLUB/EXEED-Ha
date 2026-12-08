@@ -58,8 +58,8 @@ def test_mapping() -> None:
     enabled = [e for e in mapping.ENTITIES if not e.get("disabled", False)]
     disabled = [e for e in mapping.ENTITIES if e.get("disabled", False)]
     check(len(mapping.ENTITIES) == 119, f"实体总数 {len(mapping.ENTITIES)}")
-    check(len(enabled) == 41, f"默认启用 {len(enabled)} 个")
-    check(len(disabled) == 78, f"默认禁用（高级）{len(disabled)} 个")
+    check(len(enabled) == 119, f"默认启用 {len(enabled)} 个")
+    check(len(disabled) == 0, f"默认禁用（高级）{len(disabled)} 个")
     check({e["key"] for e in mapping.ENTITIES} == set(status),
           "119 个字段全部有实体定义（含默认禁用的高级字段）")
 
@@ -79,7 +79,10 @@ def test_mapping() -> None:
     check(got["lFrontTyre"][0] == 2.4, "高级字段：左前胎压 2.4 bar")
     check(got["time"][0] == "2026-01-01 00:00:00", "车辆最后上报时间")
     adv = next(e for e in mapping.ENTITIES if e["key"] == "comprehensiveMileage")
-    check(adv.get("disabled") is True, "高级实体带 disabled=True")
+    check(not adv.get("disabled", False), "高级实体也默认启用")
+    check(any(e["key"] == "lat" and e["kind"] == "sensor" for e in mapping.ENTITIES), "纬度/经度作为 sensor 暴露")
+    for e in mapping.ENTITIES:
+        check("name" in e and "key" in e and e["kind"] in ("sensor", "binary"), f"实体定义完整: {e.get('key')}")
 
 
 def main() -> int:

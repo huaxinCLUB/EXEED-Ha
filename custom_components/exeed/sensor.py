@@ -25,6 +25,7 @@ async def async_setup_entry(
         for e in ENTITIES
         if e["kind"] == "sensor"
     ]
+    entities.append(ExeedCoordinateSensor(data["coordinator"], entry, device))
     async_add_entities(entities)
     _LOGGER.debug("exeed: 注册 %d 个 sensor 实体", len(entities))
 
@@ -76,3 +77,36 @@ class ExeedSensor(ExeedEntity, SensorEntity):
             "gearState": "mdi:car-shift-pattern",
             "speedCar": "mdi:speedometer",
         }.get(key)
+
+
+class ExeedCoordinateSensor(ExeedEntity, SensorEntity):
+    """把云端返回的 lat/lon 拼成人类可读的坐标文本。
+
+    device_tracker 的 state 是 HA 的区域判定（在家/离家），不会显示具体坐标；
+    这个实体用于在仪表盘上直接看到位置。
+    """
+
+    _attr_name = "车辆坐标"
+    _attr_icon = "mdi:map-marker"
+
+    def __init__(self, coordinator, entry, device) -> None:
+        super().__init__(
+            coordinator,
+            entry,
+            {"key": "__coord", "name": "车辆坐标", "kind": "sensor", "confirmed": True},
+            device,
+        )
+        self._attr_unique_id = f"{entry.entry_id}___coord"
+
+    @property
+    def native_value(self):
+        payload = self._payload or {}
+        lat = payload.get("lat")
+        lon = payload.get("lon")
+        if lat in (None, "") or lon in (None, ""):
+            return None
+        return f"{lat}, {lon}"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None

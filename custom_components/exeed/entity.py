@@ -19,7 +19,7 @@ class ExeedEntity(CoordinatorEntity):
         self._entity = entity
         self._attr_unique_id = f"{entry.entry_id}_{entity['key']}"
         # 第四批高级字段默认禁用：装了不刷屏，需要时在实体设置里手动启用
-        self._attr_entity_registry_enabled_default = not entity.get("disabled", False)
+        self._attr_entity_registry_enabled_default = not entity.get("disabled", False)  # 现已全部默认启用
         self._attr_name = entity["name"]
         if not entity.get("confirmed", True):
             self._attr_name = entity["name"] + " (待确认)"

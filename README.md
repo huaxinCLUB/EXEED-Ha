@@ -1,5 +1,8 @@
 # 星途 EXEED · Home Assistant 只读车况集成
 
+<img src="icon.png" width="96" alt="星途 EXEED">
+
+
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![Tests](https://github.com/huaxinCLUB/EXEED-Ha/actions/workflows/tests.yml/badge.svg)](https://github.com/huaxinCLUB/EXEED-Ha/actions/workflows/tests.yml)
 [![License: PolyForm NC](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue)](LICENSE)
@@ -25,7 +28,7 @@
 | 是 | 不是 |
 |---|---|
 | 一个 HA 自定义集成（`custom_components/exeed`） | 官方 SDK |
-| 只读车况实体：41 个默认启用（sensor/binary_sensor）+ 1 个 device_tracker，另有 78 个高级字段默认禁用 | 车控工具 |
+| 只读车况实体：119 个（sensor/binary_sensor，全部默认启用）+ 1 个 device_tracker | 车控工具 |
 | 云端轮询（Cloud Polling） | 本地 CAN/OBD 接入 |
 | 需要一次性的 eApp token（约 30 天有效，过期需重新抓） | 无需配置的即插即用 |
 
@@ -33,7 +36,7 @@
 
 ## 特性
 
-- **119 个车况字段**的只读解析，全部暴露为实体：41 个默认启用，78 个高级/内部字段默认禁用（装好不刷屏，需要时在实体设置里手动启用）
+- **119 个车况字段**的只读解析，全部暴露为实体并默认启用（含多口径/内部字段，不想看可在实体设置里禁用），另有 `车辆坐标` 与 `device_tracker`
 - 语义未证实的枚举**不瞎翻译**：实体名带 `(待确认)`，原始值放 `raw_value` 属性
 - `DataUpdateCoordinator` 统一轮询，所有实体共享一次请求
 - **token 全生命周期管理**：`sdk_token`（12 天）自动刷新、eApp token 每 6 小时保活、到期前 7 天日志预警、失效触发 reauth
@@ -103,11 +106,11 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 
 ## 实体清单
 
-一共 **119 个实体**：下面三张表是 41 个**默认启用**的常用实体，最后一张是 78 个**默认禁用**的高级字段。
+一共 **119 个实体**（另加 `车辆坐标` 文本实体与 1 个 device_tracker）：**全部默认启用**。下面三张表是常用实体，最后一张是多口径/内部字段。
 
 ⚠️ 表示语义尚未在实车上证实，实体名带 `(待确认)`，原始值见 `raw_value` 属性。
 
-> 想启用高级字段：设置 → 设备与服务 → 星途 → 实体 → 选中设备 → 勾选「显示已禁用实体」→ 点开目标实体 → 启用。
+> 想精简列表：设置 → 设备与服务 → 星途 → 实体 → 选中设备 → 点开不想要的实体 → 禁用。
 
 ### 基础车况（18）
 
@@ -167,9 +170,9 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 
 另有一个 `device_tracker` 实体（车辆位置，`source_type: gps`）。
 
-### 高级 / 内部字段（78，默认禁用）
+### 高级 / 内部字段（78，已默认启用）
 
-这些字段大多是多口径冗余、哨兵值（`65535`）、内部量或语义未证实的枚举。默认禁用，避免实体列表被刷屏；数据仍然每次轮询都返回，启用后立即有值。
+这些字段大多是多口径冗余、哨兵值（`65535`）、内部量或语义未证实的枚举。为方便逐项确认，v0.2.6 起全部默认启用；嫌刷屏可在实体设置里单独禁用。
 
 #### 续航、能耗与里程（多口径原始值）（30）
 
@@ -356,7 +359,7 @@ python3 tools/verify_capture.py capture.txt
 │   ├── config_flow.py     # 配置/选项/reauth
 │   ├── const.py           # 端点与 App 级常量
 │   ├── coordinator.py     # DataUpdateCoordinator
-│   ├── mapping.py         # 119 字段 → 119 实体（41 默认启用 / 78 高级默认禁用）
+│   ├── mapping.py         # 119 字段 → 119 实体（全部默认启用）
 │   ├── entity.py          # 实体基类
 │   ├── sensor.py / binary_sensor.py / device_tracker.py
 │   └── diagnostics.py     # 脱敏诊断
@@ -375,8 +378,8 @@ python3 tools/verify_capture.py capture.txt
 **Q：数据一直不更新？**
 看实体「车辆数据时间」——它表示车辆**最后一次上报**的时间，而「systemDatetime」是服务端当前时间。车辆休眠或离线时数据不会变，这与官方 App 表现一致；轮询只读云端缓存，**不会唤醒车辆**。
 
-**Q：响应里有 119 个字段，实体也是 119 个吗？为什么打开后只看到 41 个？**
-实体定义是 119 个，但只有 41 个默认启用。其余 78 个是多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、哨兵值（65535）、内部量（充电桩电压、电池绝缘）和按次清零的行程统计，默认禁用避免实体列表被刷屏。启用方式：设置 → 设备与服务 → 星途 → 实体 → 勾选「显示已禁用实体」→ 点开目标实体 → 启用。
+**Q：响应里有 119 个字段，实体也是 119 个吗？**
+是。v0.2.6 起 119 个实体全部默认启用（另加 `车辆坐标` 文本实体和 device_tracker）。多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、哨兵值（65535）、内部量和行程统计也在其中；嫌实体列表长，可在实体设置里逐个禁用。
 
 **Q：会不会让车机耗电或导致账号异常？**
 不会。取的是云端缓存，不唤醒车辆；默认 60 秒一次，可在集成选项里调（最小 30 秒）。
@@ -384,8 +387,8 @@ python3 tools/verify_capture.py capture.txt
 **Q：粘贴 token 要不要带 `Bearer `？**
 不用。集成会自动补上 `Authorization: Bearer <token>`；你粘贴 `Bearer eyJ...` 也可以，代码会先剥掉前缀再发。但不要粘成 `Bearer Bearer eyJ...`，那样会被服务端判 401。顺带说明：token 里 `eyJ` 出现两次是 JWT 的头部和载荷，属正常。
 
-**Q：为什么有 78 个实体是禁用的？**
-它们是多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、内部量（充电桩电压、电池绝缘）、哨兵值或语义未证的字段。默认禁用是为了让实体列表保持清爽；需要时在实体设置里手动启用，数据本来就在每次轮询里。
+**Q：车辆位置为什么显示「离家」而不是地址？**
+`device_tracker` 的 state 是 HA 按 zone 计算的结果（在家 / 离家 / 某个区域名），不是坐标文本，这是 HA 的通用行为。具体位置看两处：地图卡片上的车辆标记；或新加的 `sensor.车辆坐标`（值形如 `xx.xxxxxx, xx.xxxxxx`），`纬度`/`经度` 两个数值实体也在。云端只返回经纬度，不返回地址，所以不会显示「xx市xx路」。
 
 **Q：为什么必须手动填一次 token？**
 星途账号的登录接口在 App 运行时动态拼接，静态分析拿不到；目前只能从自己的 App 抓一次 token（有效期约 30 天，过期需再抓一次）。后续若补上短信登录，就不需要这一步了。

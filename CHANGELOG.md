@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.6
+- 加入官方 App 图标：`brand/icon.png`、`brand/logo.png` 及深色变体（取自官方 APK 的启动图标）
+- 119 个实体全部默认启用（原 78 个高级字段默认禁用），方便逐项确认；不想看可在实体设置里禁用
+- 新增 `sensor.车辆坐标`：直接显示云端返回的经纬度（device_tracker 的 state 只显示在家/离家，这是 HA 的区域判定）
+- device_tracker 补充 `位置` 属性与定位精度
+
 ## v0.2.5
 - 修复「实体全部不可用 / 集成不再提供此实体」：`_attr_extra_state_attributes` 在 HA 2026.x 只有类型注解、无默认值，未赋值时访问抛 `AttributeError` 导致实体添加失败；改用自有属性字典 + `getattr` 兜底
 - 修复「车辆数据时间」实体：云端返回的是不带时区的本地时间，HA timestamp 实体要求带时区，现按 HA 配置时区补全
