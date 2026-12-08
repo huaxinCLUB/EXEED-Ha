@@ -83,7 +83,7 @@ class ExeedCoordinateSensor(ExeedEntity, SensorEntity):
     """车辆位置：优先显示逆地理编码出的中文地址，失败时退回 lat, lon。
 
     device_tracker 的 state 是 HA 的区域判定（在家/离家），不显示具体位置；
-    这个实体用于在仪表盘上直接看到「xx小区」这类地址。
+    这个实体用于在仪表盘上直接看到「xx 小区」这类地址。
     """
 
     _attr_name = "车辆地址"

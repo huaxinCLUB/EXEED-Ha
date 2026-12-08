@@ -1,6 +1,6 @@
 """Reverse geocoding for the vehicle position.
 
-官方 App 的车位地址是手机端高德 SDK 逆地理编码出来的，云端接口只给 lat/lon。
+云端接口只给 lat/lon；官方 App 在手机端用高德 SDK 做了逆地理编码。
 这里按「高德 Web 服务 Key → OSM Nominatim → BigDataCloud」依次尝试，
 全部失败就退回坐标文本，不影响其它实体。
 """
@@ -12,10 +12,12 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .mapping import trim_address
+
 _LOGGER = logging.getLogger(__name__)
 
 TIMEOUT = 8
-_CACHE: dict[tuple[float, float, bool], str] = {}
+_CACHE: dict[tuple, str] = {}
 
 
 def _cache_key(lat: float, lon: float, has_key: bool) -> tuple[float, float, bool]:
@@ -80,7 +82,11 @@ async def _bigdatacloud(session, lat: float, lon: float) -> str | None:
 
 
 async def async_reverse_geocode(
-    hass: HomeAssistant, lat: Any, lon: Any, amap_key: str | None = None
+    hass: HomeAssistant,
+    lat: Any,
+    lon: Any,
+    amap_key: str | None = None,
+    level: str | None = None,
 ) -> str | None:
     """Return a human readable address for lat/lon, or None."""
     try:
@@ -90,7 +96,7 @@ async def async_reverse_geocode(
     if not (-90 <= lat_f <= 90 and -180 <= lon_f <= 180):
         return None
 
-    key = _cache_key(lat_f, lon_f, bool(amap_key))
+    key = (round(lat_f, 5), round(lon_f, 5), bool(amap_key), level or "full")
     if key in _CACHE:
         return _CACHE[key]
 
@@ -108,6 +114,7 @@ async def async_reverse_geocode(
             _LOGGER.debug("reverse geocode error: %s", err)
             continue
         if address:
+            address = trim_address(address, level) or address
             _CACHE[key] = address
             return address
     return None

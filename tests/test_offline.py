@@ -85,10 +85,31 @@ def test_mapping() -> None:
         check("name" in e and "key" in e and e["kind"] in ("sensor", "binary"), f"实体定义完整: {e.get('key')}")
 
 
+def test_trim_and_gear():
+    import mapping
+
+    full = "甲省乙市丙区某路1号某小区"
+    print("[5] 地址精度裁剪 / 挡位枚举")
+    check(mapping.trim_address(full, "full") == full, "完整地址原样返回")
+    check(mapping.trim_address(full, "district") == "甲省乙市丙区",
+          f"到区县 -> {mapping.trim_address(full, 'district')}")
+    check(mapping.trim_address(full, "city") == "甲省乙市",
+          f"到城市 -> {mapping.trim_address(full, 'city')}")
+    check(mapping.trim_address("Some Road 1, City X, Country", "city") == "Some Road 1, City X",
+          "非中文地址保留前两段")
+    check(mapping.trim_address(None, "district") is None, "None 安全")
+
+    gear = next(e for e in mapping.ENTITIES if e["key"] == "gearState")
+    for raw, expect in (("10", "P"), ("11", "R"), ("13", "D")):
+        state, _ = mapping.to_state(gear, {"gearState": raw})
+        check(state == expect, f"挡位 {raw} -> {expect}")
+
+
 def main() -> int:
     test_signatures()
     test_mapping()
     test_token_normalize()
+    test_trim_and_gear()
     print()
     if FAILS:
         print(f"FAILED ({len(FAILS)}): " + "; ".join(FAILS))

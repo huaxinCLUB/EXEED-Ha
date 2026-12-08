@@ -3,6 +3,8 @@ unit-tested offline against captured payloads."""
 
 from __future__ import annotations
 
+import re
+
 # group: 1 = 第一批 2 = 第二批 3 = 第三批
 # kind: sensor | binary
 # confirmed=False 表示语义尚未用真实场景验证，实体名会带 (待确认)
@@ -55,7 +57,9 @@ ENTITIES: list[dict] = [
          options={"0": "关闭", "1": "打开", "2": "关闭"}),
     dict(key="backRightWindowState", name="右后车窗", kind="sensor", group=2, confirmed=False,
          options={"0": "关闭", "1": "打开", "2": "关闭"}),
-    dict(key="gearState", name="挡位", kind="sensor", group=2, confirmed=False, options={}),
+    dict(key="gearState", name="挡位", kind="sensor", group=2, confirmed=True,
+         options={"10": "P", "11": "R", "13": "D"},
+         extra="10=P 11=R 13=D（实测确认）；其它值原样保留"),
     dict(key="speedCar", name="车速", kind="sensor", group=2, unit="km/h",
          device_class="speed", state_class="measurement", confirmed=True),
     dict(key="bmsState", name="电池状态", kind="sensor", group=2, confirmed=False, options={}),
@@ -207,3 +211,26 @@ def to_state(entity: dict, payload: dict):
         return num, attrs
     except (TypeError, ValueError):
         return raw, attrs
+
+
+def trim_address(address: str | None, level: str | None) -> str | None:
+    """按用户选择的精度裁剪地址（省/市/区）。未知格式原样返回。"""
+    if not address or level in (None, "", "full"):
+        return address
+    text = str(address).strip()
+    match = re.match(
+        r"^(?P<prov>[^省市]{1,10}?(?:省|自治区|特别行政区))?"
+        r"(?P<city>[^省市]{1,10}?市)?"
+        r"(?P<dist>[^市]{1,10}?[区县旗])?",
+        text,
+    )
+    if match:
+        parts = [match.group("prov"), match.group("city")]
+        if level == "district":
+            parts.append(match.group("dist"))
+        parts = [p for p in parts if p]
+        if parts:
+            return "".join(parts)
+    if level == "city":
+        return ", ".join(p.strip() for p in text.split(",")[:2])
+    return text

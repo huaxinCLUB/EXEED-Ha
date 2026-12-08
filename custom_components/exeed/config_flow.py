@@ -14,11 +14,16 @@ from homeassistant.helpers import selector
 
 from .api import ExeedApi, normalize_token, ExeedError
 from .const import (
+    ADDRESS_CITY,
+    ADDRESS_DISTRICT,
+    ADDRESS_FULL,
+    CONF_ADDRESS_LEVEL,
     CONF_AMAP_KEY,
     CONF_EAPP_TOKEN,
     CONF_MOBILE,
     CONF_UPDATE_INTERVAL,
     CONF_VIN,
+    DEFAULT_ADDRESS_LEVEL,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     MIN_UPDATE_INTERVAL,
@@ -116,6 +121,23 @@ class ExeedOptionsFlow(config_entries.OptionsFlow):
                         CONF_AMAP_KEY,
                         default=self.entry.options.get(CONF_AMAP_KEY, ""),
                     ): str,
+                    vol.Required(
+                        CONF_ADDRESS_LEVEL,
+                        default=self.entry.options.get(
+                            CONF_ADDRESS_LEVEL, DEFAULT_ADDRESS_LEVEL),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=[
+                                {"value": ADDRESS_FULL,
+                                 "label": "完整地址（含小区/道路，最长）"},
+                                {"value": ADDRESS_DISTRICT,
+                                 "label": "到区县（省+市+区）"},
+                                {"value": ADDRESS_CITY,
+                                 "label": "到城市（省+市，最短）"},
+                            ],
+                            mode=selector.SelectSelectorMode.LIST,
+                        )
+                    ),
                 }
             ),
         )
