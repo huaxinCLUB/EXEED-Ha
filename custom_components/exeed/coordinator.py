@@ -16,9 +16,7 @@ from .api import ExeedApi, ExeedAuthError, ExeedError
 from .auth import KEEPALIVE_INTERVAL, keepalive, needs_warning, token_info
 from .geocode import async_reverse_geocode
 from .const import (
-    CONF_ADDRESS_LEVEL,
     CONF_AMAP_KEY,
-    DEFAULT_ADDRESS_LEVEL,
     CONF_UPDATE_INTERVAL,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
@@ -45,10 +43,9 @@ class ExeedCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.vehicle: dict[str, Any] = {}
         self.failures = 0
         self.amap_key = entry.options.get(CONF_AMAP_KEY, "")
-        self.address_level = entry.options.get(
-            CONF_ADDRESS_LEVEL, DEFAULT_ADDRESS_LEVEL
-        )
         self.address: str | None = None
+        self.place: str | None = None
+        self.geo_source: str | None = None
         self._address_key: tuple | None = None
         self._last_keepalive = 0.0
         self.token_info = token_info(api.eapp_token)
@@ -91,12 +88,12 @@ class ExeedCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if key == self._address_key and self.address:
             return
         self._address_key = key
-        address = await async_reverse_geocode(
-            self.hass, lat, lon, self.amap_key, self.address_level
-        )
-        if address:
-            self.address = address
-        _LOGGER.debug("exeed: 车辆地址 %s", self.address)
+        result = await async_reverse_geocode(self.hass, lat, lon, self.amap_key)
+        if result:
+            self.address = result.get("address")
+            self.place = result.get("place")
+            self.geo_source = result.get("source")
+        _LOGGER.debug("exeed: 车辆地址 %s / 地点名 %s", self.address, self.place)
 
     async def _async_maybe_keepalive(self) -> None:
         """Touch the eApp session every few hours (best effort)."""

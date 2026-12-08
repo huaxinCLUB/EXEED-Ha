@@ -213,24 +213,23 @@ def to_state(entity: dict, payload: dict):
         return raw, attrs
 
 
-def trim_address(address: str | None, level: str | None) -> str | None:
-    """按用户选择的精度裁剪地址（省/市/区）。未知格式原样返回。"""
-    if not address or level in (None, "", "full"):
+_PROVINCE_RE = re.compile(
+    r"^(?:中国\s*)?(?:[\u4e00-\u9fa5]{2,8}?(?:省|自治区|特别行政区))"
+)
+
+
+def strip_province(address: str | None) -> str | None:
+    """去掉地址开头的省级前缀，让地址从「xx市」开始。
+
+    只处理「xx省 / xx自治区 / xx特别行政区」，直辖市（北京市等）与
+    无法识别的格式原样返回。
+    """
+    if not address:
         return address
     text = str(address).strip()
-    match = re.match(
-        r"^(?P<prov>[^省市]{1,10}?(?:省|自治区|特别行政区))?"
-        r"(?P<city>[^省市]{1,10}?市)?"
-        r"(?P<dist>[^市]{1,10}?[区县旗])?",
-        text,
-    )
-    if match:
-        parts = [match.group("prov"), match.group("city")]
-        if level == "district":
-            parts.append(match.group("dist"))
-        parts = [p for p in parts if p]
-        if parts:
-            return "".join(parts)
-    if level == "city":
-        return ", ".join(p.strip() for p in text.split(",")[:2])
-    return text
+    if not text:
+        return text
+    stripped = _PROVINCE_RE.sub("", text).strip()
+    return stripped or text
+
+

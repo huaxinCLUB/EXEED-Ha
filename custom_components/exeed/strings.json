@@ -30,8 +30,7 @@
         "title": "轮询设置",
         "data": {
           "update_interval": "刷新间隔（秒）",
-          "amap_key": "高德 Web 服务 Key（可选，用于把坐标转成中文地址）",
-          "address_level": "车辆地址精度"
+          "amap_key": "AMap Web Service key (optional, for place name and Chinese address)"
         }
       }
     }

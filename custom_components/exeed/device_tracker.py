@@ -70,8 +70,10 @@ class ExeedTracker(CoordinatorEntity, TrackerEntity):
         """补充可读坐标：HA 只把 state 显示为「在家/离家」，坐标在属性里。"""
         lat, lon = self.latitude, self.longitude
         address = getattr(self.coordinator, "address", None)
+        place = getattr(self.coordinator, "place", None)
         return {
             "地址": address,
+            "地点名": place,
             "位置": f"{lat}, {lon}" if lat is not None and lon is not None else None,
             "source_field": "lat / lon",
         }

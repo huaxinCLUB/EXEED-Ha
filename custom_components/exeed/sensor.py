@@ -26,6 +26,7 @@ async def async_setup_entry(
         if e["kind"] == "sensor"
     ]
     entities.append(ExeedCoordinateSensor(data["coordinator"], entry, device))
+    entities.append(ExeedPlaceSensor(data["coordinator"], entry, device))
     async_add_entities(entities)
     _LOGGER.debug("exeed: 注册 %d 个 sensor 实体", len(entities))
 
@@ -115,7 +116,56 @@ class ExeedCoordinateSensor(ExeedEntity, SensorEntity):
         return {
             "latitude": payload.get("lat"),
             "longitude": payload.get("lon"),
+            "place": self.coordinator.place,
             "geocoded": bool(self.coordinator.address),
+            "source": self.coordinator.geo_source,
+        }
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.native_value is not None
+
+
+class ExeedPlaceSensor(ExeedEntity, SensorEntity):
+    """地点名：优先显示 AOI/POI 名称（如「xx小区」），取不到就退回完整地址。
+
+    官方 App 的车况页显示的就是这样的地点名，而不是含省市区门牌的完整地址。
+    """
+
+    _attr_name = "地点名"
+    _attr_icon = "mdi:home-map-marker"
+
+    def __init__(self, coordinator, entry, device) -> None:
+        super().__init__(
+            coordinator,
+            entry,
+            {"key": "__place", "name": "地点名", "kind": "sensor", "confirmed": True},
+            device,
+        )
+        self._attr_unique_id = f"{entry.entry_id}___place"
+
+    @property
+    def native_value(self):
+        if self.coordinator.place:
+            return self.coordinator.place
+        if self.coordinator.address:
+            return self.coordinator.address
+        payload = self._payload or {}
+        lat = payload.get("lat")
+        lon = payload.get("lon")
+        if lat in (None, "") or lon in (None, ""):
+            return None
+        return f"{lat}, {lon}"
+
+    @property
+    def extra_state_attributes(self):
+        payload = self._payload or {}
+        return {
+            "latitude": payload.get("lat"),
+            "longitude": payload.get("lon"),
+            "address": self.coordinator.address,
+            "is_place": bool(self.coordinator.place),
+            "source": self.coordinator.geo_source,
         }
 
     @property

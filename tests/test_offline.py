@@ -11,7 +11,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "custom_components" / "exeed"))
 
+import types  # noqa: E402
+
+# geocode.py 只依赖 HomeAssistant 的会话获取，离线测试用轻量桩顶掉
+for _name in ("homeassistant", "homeassistant.core", "homeassistant.helpers",
+              "homeassistant.helpers.aiohttp_client"):
+    sys.modules.setdefault(_name, types.ModuleType(_name))
+sys.modules["homeassistant.core"].HomeAssistant = object  # type: ignore[attr-defined]
+sys.modules["homeassistant.helpers.aiohttp_client"].async_get_clientsession = (  # type: ignore[attr-defined]
+    lambda hass: None
+)
+
 import mapping  # noqa: E402
+import geocode  # noqa: E402
 from api import eapp_sign, tsp_sign  # noqa: E402
 
 FAILS: list[str] = []
@@ -85,19 +97,46 @@ def test_mapping() -> None:
         check("name" in e and "key" in e and e["kind"] in ("sensor", "binary"), f"实体定义完整: {e.get('key')}")
 
 
-def test_trim_and_gear():
-    import mapping
+def test_address_and_gear():
+    print("[5] 地址裁剪 / 地点名解析 / 坐标系 / 挡位枚举")
+    check(mapping.strip_province("示例省示例市示例区示例路1号示例小区")
+          == "示例市示例区示例路1号示例小区", "省前缀被去掉")
+    check(mapping.strip_province("内蒙古自治区呼和浩特市新城区")
+          == "呼和浩特市新城区", "自治区前缀被去掉")
+    check(mapping.strip_province("北京市海淀区中关村大街1号") == "北京市海淀区中关村大街1号",
+          "直辖市保留")
+    check(mapping.strip_province(None) is None, "None 安全")
+    check(mapping.strip_province("Some Road 1, City X") == "Some Road 1, City X",
+          "非中文地址原样返回")
 
-    full = "甲省乙市丙区某路1号某小区"
-    print("[5] 地址精度裁剪 / 挡位枚举")
-    check(mapping.trim_address(full, "full") == full, "完整地址原样返回")
-    check(mapping.trim_address(full, "district") == "甲省乙市丙区",
-          f"到区县 -> {mapping.trim_address(full, 'district')}")
-    check(mapping.trim_address(full, "city") == "甲省乙市",
-          f"到城市 -> {mapping.trim_address(full, 'city')}")
-    check(mapping.trim_address("Some Road 1, City X, Country", "city") == "Some Road 1, City X",
-          "非中文地址保留前两段")
-    check(mapping.trim_address(None, "district") is None, "None 安全")
+    regeo = {
+        "formatted_address": "示例省示例市示例区示例路1号",
+        "addressComponent": {
+            "city": "示例市", "district": "示例区", "township": "示例街道",
+            "neighborhood": {"name": "示例小区"},
+            "building": {"name": []},
+            "streetNumber": {"street": "示例路", "number": "1号"},
+        },
+        "aois": [{"name": "示例小区"}],
+        "pois": [{"name": "远处商场", "distance": "900"},
+                 {"name": "示例小区", "distance": "35"}],
+    }
+    check(geocode._amap_place(regeo) == "示例小区", "AOI 优先")
+    check(geocode._amap_address(regeo, "示例小区") == "示例市示例区示例路1号示例小区",
+          f"地址去掉省份并补地点名 -> {geocode._amap_address(regeo, '示例小区')}")
+
+    no_aoi = {k: v for k, v in regeo.items() if k != "aois"}
+    no_aoi["addressComponent"] = {**regeo["addressComponent"], "neighborhood": {"name": []}}
+    check(geocode._amap_place(no_aoi) == "示例小区", "无 AOI 时退回最近 POI")
+    far = {**no_aoi, "pois": [{"name": "远处商场", "distance": "900"}]}
+    check(geocode._amap_place(far) is None, "超过 300 米的 POI 不采用")
+    with_building = {**far, "addressComponent": {**far["addressComponent"],
+                                                 "building": {"name": "3号楼"}}}
+    check(geocode._amap_place(with_building) == "3号楼", "楼栋兜底")
+
+    lat, lon = geocode.wgs84_to_gcj02(39.9087, 116.3975)
+    check(abs(lat - 39.9087) < 0.01 and abs(lon - 116.3975) < 0.01, "偏移量在合理范围")
+    check(geocode.wgs84_to_gcj02(40.0, -74.0) == (40.0, -74.0), "境外不转换")
 
     gear = next(e for e in mapping.ENTITIES if e["key"] == "gearState")
     for raw, expect in (("10", "P"), ("11", "R"), ("13", "D")):
@@ -109,7 +148,7 @@ def main() -> int:
     test_signatures()
     test_mapping()
     test_token_normalize()
-    test_trim_and_gear()
+    test_address_and_gear()
     print()
     if FAILS:
         print(f"FAILED ({len(FAILS)}): " + "; ".join(FAILS))

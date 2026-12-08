@@ -1,36 +1,162 @@
 """Reverse geocoding for the vehicle position.
 
-云端接口只给 lat/lon；官方 App 在手机端用高德 SDK 做了逆地理编码。
-这里按「高德 Web 服务 Key → OSM Nominatim → BigDataCloud」依次尝试，
-全部失败就退回坐标文本，不影响其它实体。
+云端只给 lat/lon；官方 App 在手机端用高德 SDK 逆地理编码，显示的是
+「中铁逸都」这类 **地点名（AOI / POI）**，不是完整地址。这里复刻该行为：
+
+1. 高德 Web 服务（extensions=all，AOI → 社区 → 最近 POI → 楼栋）
+2. OSM Nominatim（拿不到小区名，只做地址兜底）
+3. BigDataCloud（最后兜底）
+
+返回 ``{"address": "xx市xx区xx路1号xx小区", "place": "xx小区"|None, "source": ...}``。
+高德只认 GCJ-02，车厂坐标可能是 WGS-84，偏差 300–600 米会抓错小区，
+所以先用原始坐标，结果里没有 AOI/社区时再用转换后的坐标重试一次。
 """
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .mapping import trim_address
+try:  # 包内导入；离线测试以单文件方式加载
+    from .mapping import strip_province
+except ImportError:  # pragma: no cover
+    from mapping import strip_province
 
 _LOGGER = logging.getLogger(__name__)
 
 TIMEOUT = 8
-_CACHE: dict[tuple, str] = {}
+_PI = math.pi
+_GCJ_A = 6378245.0
+_GCJ_EE = 0.00669342162296594323
+_CACHE: dict[tuple, dict[str, Any]] = {}
 
 
-def _cache_key(lat: float, lon: float, has_key: bool) -> tuple[float, float, bool]:
-    return (round(lat, 5), round(lon, 5), has_key)
+def _out_of_china(lat: float, lon: float) -> bool:
+    return not (73.66 < lon < 135.05 and 3.86 < lat < 53.55)
 
 
-async def _amap(session, lat: float, lon: float, key: str) -> str | None:
+def _transform_lat(x: float, y: float) -> float:
+    ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y
+    ret += 0.2 * math.sqrt(abs(x))
+    ret += (20.0 * math.sin(6.0 * x * _PI) + 20.0 * math.sin(2.0 * x * _PI)) * 2.0 / 3.0
+    ret += (20.0 * math.sin(y * _PI) + 40.0 * math.sin(y / 3.0 * _PI)) * 2.0 / 3.0
+    ret += (160.0 * math.sin(y / 12.0 * _PI) + 320 * math.sin(y * _PI / 30.0)) * 2.0 / 3.0
+    return ret
+
+
+def _transform_lon(x: float, y: float) -> float:
+    ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y
+    ret += 0.1 * math.sqrt(abs(x))
+    ret += (20.0 * math.sin(6.0 * x * _PI) + 20.0 * math.sin(2.0 * x * _PI)) * 2.0 / 3.0
+    ret += (20.0 * math.sin(x * _PI) + 40.0 * math.sin(x / 3.0 * _PI)) * 2.0 / 3.0
+    ret += (150.0 * math.sin(x / 12.0 * _PI) + 300.0 * math.sin(x / 30.0 * _PI)) * 2.0 / 3.0
+    return ret
+
+
+def wgs84_to_gcj02(lat: float, lon: float) -> tuple[float, float]:
+    """WGS-84 -> GCJ-02（国境内才有偏移，境外原样返回）。"""
+    if _out_of_china(lat, lon):
+        return lat, lon
+    dlat = _transform_lat(lon - 105.0, lat - 35.0)
+    dlon = _transform_lon(lon - 105.0, lat - 35.0)
+    radlat = lat / 180.0 * _PI
+    magic = math.sin(radlat)
+    magic = 1 - _GCJ_EE * magic * magic
+    sqrtmagic = math.sqrt(magic)
+    dlat = (dlat * 180.0) / ((_GCJ_A * (1 - _GCJ_EE)) / (magic * sqrtmagic) * _PI)
+    dlon = (dlon * 180.0) / (_GCJ_A / sqrtmagic * math.cos(radlat) * _PI)
+    return lat + dlat, lon + dlon
+
+
+def _as_text(value: Any) -> str | None:
+    """高德空值会返回 ``[]`` / ``""``，统一成 None。"""
+    if isinstance(value, (list, tuple, dict)) or value is None:
+        return None
+    text = str(value).strip()
+    if not text or text in ("[]", "{}", "null", "None"):
+        return None
+    return text
+
+
+def _poi_distance(poi: dict) -> float:
+    try:
+        return float(poi.get("distance"))
+    except (TypeError, ValueError):
+        return float("inf")
+
+
+def _amap_place(regeo: dict) -> str | None:
+    """AoI（小区/园区）→ 社区 → 最近 POI（≤300m）→ 楼栋。"""
+    comp = regeo.get("addressComponent") or {}
+    candidates: list[str] = []
+
+    aois = regeo.get("aois")
+    if isinstance(aois, list):
+        for aoi in aois[:3]:
+            if isinstance(aoi, dict):
+                name = _as_text(aoi.get("name"))
+                if name:
+                    candidates.append(name)
+
+    neigh = comp.get("neighborhood")
+    if isinstance(neigh, dict):
+        name = _as_text(neigh.get("name"))
+        if name:
+            candidates.append(name)
+
+    pois = regeo.get("pois")
+    if isinstance(pois, list) and pois:
+        best = min((p for p in pois if isinstance(p, dict)), key=_poi_distance, default=None)
+        if best is not None and _poi_distance(best) <= 300:
+            name = _as_text(best.get("name"))
+            if name:
+                candidates.append(name)
+
+    building = comp.get("building")
+    if isinstance(building, dict):
+        name = _as_text(building.get("name"))
+        if name:
+            candidates.append(name)
+
+    for name in candidates:
+        if name not in ("[]", "未知"):
+            return name
+    return None
+
+
+def _amap_address(regeo: dict, place: str | None) -> str | None:
+    """完整地址，去掉省级前缀；高德没给 formatted_address 时用结构化字段拼。"""
+    text = strip_province(_as_text(regeo.get("formatted_address")))
+    if not text:
+        comp = regeo.get("addressComponent") or {}
+        parts: list[str] = []
+        for key in ("city", "district", "township"):
+            value = _as_text(comp.get(key))
+            if value and value not in parts:
+                parts.append(value)
+        street = comp.get("streetNumber") or {}
+        if isinstance(street, dict):
+            road = _as_text(street.get("street"))
+            if road:
+                number = _as_text(street.get("number"))
+                parts.append(f"{road}{number}" if number else road)
+        text = strip_province("".join(parts)) or None
+    if text and place and place not in text:
+        text = f"{text}{place}"
+    return text or None
+
+
+async def _amap(session, lat: float, lon: float, key: str) -> dict[str, Any] | None:
     url = "https://restapi.amap.com/v3/geocode/regeo"
     params = {
         "key": key,
-        "location": f"{lon},{lat}",
-        "extensions": "base",
+        "location": f"{lon:.6f},{lat:.6f}",
+        "extensions": "all",
         "radius": "200",
+        "homeorcorp": "1",
         "output": "json",
     }
     async with session.get(url, params=params, timeout=TIMEOUT) as resp:
@@ -38,47 +164,89 @@ async def _amap(session, lat: float, lon: float, key: str) -> str | None:
     if str(payload.get("status")) != "1":
         _LOGGER.debug("amap regeo failed: %s", payload.get("info"))
         return None
-    regeo = payload.get("regeocode") or {}
-    address = regeo.get("formatted_address")
-    return str(address).strip() if address else None
+    regeo = payload.get("regeocode")
+    if not isinstance(regeo, dict):
+        return None
+    place = _amap_place(regeo)
+    address = _amap_address(regeo, place)
+    if not address:
+        return None
+    return {"address": address, "place": place, "source": "amap"}
 
 
-async def _nominatim(session, lat: float, lon: float) -> str | None:
+async def _amap_with_coord_guess(
+    session, lat: float, lon: float, key: str
+) -> dict[str, Any] | None:
+    """先用原始坐标；拿不到 AOI/社区时按 WGS-84 转换后重试一次。"""
+    first = await _amap(session, lat, lon, key)
+    if first and first.get("place"):
+        return first
+    conv_lat, conv_lon = wgs84_to_gcj02(lat, lon)
+    if (round(conv_lat, 6), round(conv_lon, 6)) == (round(lat, 6), round(lon, 6)):
+        return first
+    second = await _amap(session, conv_lat, conv_lon, key)
+    if second and (second.get("place") or not first):
+        return second
+    return first
+
+
+async def _nominatim(session, lat: float, lon: float) -> dict[str, Any] | None:
     url = "https://nominatim.openstreetmap.org/reverse"
     params = {
         "format": "jsonv2",
         "lat": f"{lat}",
         "lon": f"{lon}",
         "zoom": "18",
+        "addressdetails": "1",
         "accept-language": "zh-CN",
     }
-    headers = {"User-Agent": "exeed-ha/0.2.9 (Home Assistant integration)"}
+    headers = {"User-Agent": "exeed-ha/0.3.1 (Home Assistant integration)"}
     async with session.get(url, params=params, headers=headers, timeout=TIMEOUT) as resp:
         payload = await resp.json(content_type=None)
     if not isinstance(payload, dict) or payload.get("error"):
         return None
-    address = payload.get("display_name")
-    return str(address).strip() if address else None
+    addr = payload.get("address") or {}
+    if not isinstance(addr, dict):
+        addr = {}
+    place = None
+    for key in ("neighbourhood", "suburb", "quarter", "residential", "amenity", "building"):
+        place = _as_text(addr.get(key))
+        if place:
+            break
+    parts: list[str] = []
+    for key in ("city", "town", "district", "county", "city_district", "road"):
+        value = _as_text(addr.get(key))
+        if value and value not in parts:
+            parts.append(value)
+    number = _as_text(addr.get("house_number"))
+    text = strip_province("".join(parts))
+    if number:
+        text = f"{text}{number}" if text else number
+    if not text:
+        text = strip_province(_as_text(payload.get("display_name")))
+    if text and place and place not in text:
+        text = f"{text}{place}"
+    if not text:
+        return None
+    return {"address": text, "place": place, "source": "nominatim"}
 
 
-async def _bigdatacloud(session, lat: float, lon: float) -> str | None:
+async def _bigdatacloud(session, lat: float, lon: float) -> dict[str, Any] | None:
     url = "https://api.bigdatacloud.net/data/reverse-geocode-client"
     params = {"latitude": f"{lat}", "longitude": f"{lon}", "localityLanguage": "zh"}
     async with session.get(url, params=params, timeout=TIMEOUT) as resp:
         payload = await resp.json(content_type=None)
     if not isinstance(payload, dict):
         return None
-    parts = [
-        payload.get("locality"),
-        payload.get("city"),
-        payload.get("principalSubdivision"),
-        payload.get("countryName"),
-    ]
-    seen: list[str] = []
-    for part in parts:
-        if part and part not in seen:
-            seen.append(str(part))
-    return " ".join(seen) if seen else None
+    parts: list[str] = []
+    for key in ("city", "locality", "principalSubdivision"):
+        value = _as_text(payload.get(key))
+        if value and value not in parts:
+            parts.append(value)
+    text = strip_province("".join(parts))
+    if not text:
+        return None
+    return {"address": text, "place": None, "source": "bigdatacloud"}
 
 
 async def async_reverse_geocode(
@@ -86,35 +254,43 @@ async def async_reverse_geocode(
     lat: Any,
     lon: Any,
     amap_key: str | None = None,
-    level: str | None = None,
-) -> str | None:
-    """Return a human readable address for lat/lon, or None."""
+) -> dict[str, Any] | None:
+    """Return ``{"address", "place", "source"}`` for lat/lon, or None."""
     try:
         lat_f, lon_f = float(lat), float(lon)
     except (TypeError, ValueError):
         return None
     if not (-90 <= lat_f <= 90 and -180 <= lon_f <= 180):
         return None
+    if lat_f == 0 and lon_f == 0:
+        return None
 
-    key = (round(lat_f, 5), round(lon_f, 5), bool(amap_key), level or "full")
-    if key in _CACHE:
-        return _CACHE[key]
+    cache_key = (round(lat_f, 5), round(lon_f, 5), bool(amap_key))
+    if cache_key in _CACHE:
+        return _CACHE[cache_key]
 
     session = async_get_clientsession(hass)
-    candidates = []
+    lookups = []
     if amap_key:
-        candidates.append(_amap(session, lat_f, lon_f, amap_key))
-    candidates.append(_nominatim(session, lat_f, lon_f))
-    candidates.append(_bigdatacloud(session, lat_f, lon_f))
+        lookups.append(_amap_with_coord_guess(session, lat_f, lon_f, amap_key))
+    lookups.append(_nominatim(session, lat_f, lon_f))
 
-    for coro in candidates:
+    for coro in lookups:
         try:
-            address = await coro
+            result = await coro
         except Exception as err:  # noqa: BLE001 - 地理编码失败不影响主流程
             _LOGGER.debug("reverse geocode error: %s", err)
             continue
-        if address:
-            address = trim_address(address, level) or address
-            _CACHE[key] = address
-            return address
+        if result and result.get("address"):
+            _CACHE[cache_key] = result
+            return result
+
+    try:
+        result = await _bigdatacloud(session, lat_f, lon_f)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.debug("bigdatacloud error: %s", err)
+        result = None
+    if result:
+        _CACHE[cache_key] = result
+        return result
     return None
