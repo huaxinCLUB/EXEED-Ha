@@ -1,0 +1,3 @@
+refresh:
+  name: 刷新车况
+  description: 立即向云端取一次车况（会唤醒车辆一次，与打开官方 App 车控页等价）。

@@ -29,8 +29,13 @@ PATH_SMS = "/uaas/login/createVerificationCodeBySdk"
 PATH_LOGIN = "/uaas/login/v2/login"
 PATH_CHECK_CODE = "/uaas/login/v2/checkCode"
 
-DEFAULT_UPDATE_INTERVAL = 60
-MIN_UPDATE_INTERVAL = 30
+# 取一次车况就是一次「打开车控页」，云端会因此唤醒车辆；间隔越短唤醒越频繁。
+DEFAULT_UPDATE_INTERVAL = 300
+MIN_UPDATE_INTERVAL = 60
+CONF_POLL_MODE = "poll_mode"
+POLL_MODE_AUTO = "auto"
+POLL_MODE_MANUAL = "manual"
+DEFAULT_POLL_MODE = POLL_MODE_AUTO
 
 CONF_MOBILE = "mobile"
 CONF_CODE = "code"

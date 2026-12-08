@@ -77,4 +77,4 @@ class ExeedTracker(CoordinatorEntity, TrackerEntity):
 
     @property
     def available(self) -> bool:
-        return self.latitude is not None and self.longitude is not None
+        return bool(super().available)

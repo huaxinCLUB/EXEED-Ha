@@ -29,8 +29,10 @@
       "init": {
         "title": "轮询设置",
         "data": {
-          "update_interval": "刷新间隔（秒）"
-        }
+          "update_interval": "刷新间隔（秒，仅定时模式）",
+          "poll_mode": "取数方式"
+        },
+        "description": "云端每取一次车况都会唤醒车辆一次（等同打开 App 车控页）。想让它保持休眠就选「手动刷新」。"
       }
     }
   }

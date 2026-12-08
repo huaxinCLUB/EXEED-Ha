@@ -28,8 +28,10 @@
       "init": {
         "title": "轮询设置",
         "data": {
-          "update_interval": "刷新间隔（秒）"
-        }
+          "update_interval": "Interval (s, auto mode only)",
+          "poll_mode": "Polling mode"
+        },
+        "description": "Every status fetch wakes the vehicle once (same as opening the app). Choose manual to keep it asleep."
       }
     }
   }

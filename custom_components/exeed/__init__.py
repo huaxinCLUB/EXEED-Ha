@@ -16,7 +16,9 @@ from .coordinator import ExeedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.DEVICE_TRACKER]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.DEVICE_TRACKER, Platform.BUTTON]
+
+SERVICE_REFRESH = "refresh"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -52,8 +54,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         len(coordinator.data or {}),
         ", ".join(p.value for p in PLATFORMS),
     )
+    _async_register_services(hass)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
+
+
+def _async_register_services(hass: HomeAssistant) -> None:
+    """exeed.refresh：立刻刷新所有已配置的车辆（手动模式下唯一的取数入口）。"""
+    if hass.services.has_service(DOMAIN, SERVICE_REFRESH):
+        return
+
+    async def _async_refresh(call) -> None:
+        for item in hass.data.get(DOMAIN, {}).values():
+            coordinator = item.get("coordinator")
+            if coordinator is not None:
+                await coordinator.async_request_refresh()
+
+    hass.services.async_register(DOMAIN, SERVICE_REFRESH, _async_refresh)
 
 
 def _async_enable_integration_defaults(hass: HomeAssistant, entry: ConfigEntry) -> None:
