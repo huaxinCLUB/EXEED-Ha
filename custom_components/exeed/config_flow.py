@@ -16,15 +16,11 @@ from .api import ExeedApi, normalize_token, ExeedError
 from .const import (
     CONF_EAPP_TOKEN,
     CONF_MOBILE,
-    CONF_POLL_MODE,
     CONF_UPDATE_INTERVAL,
     CONF_VIN,
-    DEFAULT_POLL_MODE,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     MIN_UPDATE_INTERVAL,
-    POLL_MODE_AUTO,
-    POLL_MODE_MANUAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -110,26 +106,11 @@ class ExeedOptionsFlow(config_entries.OptionsFlow):
             step_id="init",
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        CONF_POLL_MODE,
-                        default=self.entry.options.get(
-                            CONF_POLL_MODE, DEFAULT_POLL_MODE),
-                    ): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=[
-                                {"value": POLL_MODE_AUTO,
-                                 "label": "定时轮询（每次取数都会唤醒车辆一次）"},
-                                {"value": POLL_MODE_MANUAL,
-                                 "label": "手动刷新（不轮询，用按钮/服务取数，车辆可休眠）"},
-                            ],
-                            mode=selector.SelectSelectorMode.LIST,
-                        )
-                    ),
-                    vol.Required(
+                    vol.Optional(
                         CONF_UPDATE_INTERVAL,
                         default=self.entry.options.get(
                             CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
-                    ): vol.All(vol.Coerce(int), vol.Range(min=MIN_UPDATE_INTERVAL, max=3600)),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=MIN_UPDATE_INTERVAL, max=3600))
                 }
             ),
         )

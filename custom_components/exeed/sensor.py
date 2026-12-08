@@ -109,4 +109,4 @@ class ExeedCoordinateSensor(ExeedEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        return bool(super().available)
+        return super().available and self.native_value is not None

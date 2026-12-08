@@ -48,10 +48,8 @@ class ExeedEntity(CoordinatorEntity):
 
     @property
     def available(self) -> bool:
-        # 只要云端数据拿到了就算可用；字段缺失时状态显示 unknown，而不是整批 unavailable。
-        # （旧实现要求 native_value 非 None，某个车型少返回几个字段就会一片「不可用」。）
         try:
-            return bool(super().available)
+            return super().available and self.native_value is not None
         except Exception:  # noqa: BLE001 - 单个实体解析失败不应影响整体
             return False
 

@@ -14,14 +14,7 @@ import time
 
 from .api import ExeedApi, ExeedAuthError, ExeedError
 from .auth import KEEPALIVE_INTERVAL, keepalive, needs_warning, token_info
-from .const import (
-    CONF_POLL_MODE,
-    CONF_UPDATE_INTERVAL,
-    DEFAULT_POLL_MODE,
-    DEFAULT_UPDATE_INTERVAL,
-    DOMAIN,
-    POLL_MODE_MANUAL,
-)
+from .const import CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,17 +26,11 @@ class ExeedCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self, hass: HomeAssistant, entry: ConfigEntry, api: ExeedApi
     ) -> None:
         interval = entry.options.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
-        self.poll_mode = entry.options.get(CONF_POLL_MODE, DEFAULT_POLL_MODE)
         super().__init__(
             hass,
             _LOGGER,
             name=DOMAIN,
-            # 手动模式完全不轮询：只有点「立即刷新车况」或调用 exeed.refresh 才会取数
-            update_interval=(
-                None
-                if self.poll_mode == POLL_MODE_MANUAL
-                else timedelta(seconds=interval)
-            ),
+            update_interval=timedelta(seconds=interval),
             config_entry=entry,
         )
         self.api = api
