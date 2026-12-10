@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.storage import Store
 
 from .api import ExeedApi
 from .const import CONF_EAPP_TOKEN, CONF_VIN, DOMAIN
@@ -17,6 +18,18 @@ from .coordinator import ExeedCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.DEVICE_TRACKER]
+
+# v0.3.2 起默认禁用：与 VCU 通道完全重复的「旧口径」续航字段
+LEGACY_DUP_KEYS = (
+    "electricitymileage",
+    "electricitymileageCltc",
+    "electricitymileageWltc",
+    "fuelMileage",
+    "fuelMileageCltc",
+    "fuelMileageWltc",
+)
+MIGRATION_KEY = "0.3.2-legacy-dupes"
+_STORE_KEY = f"{DOMAIN}.migrations"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -45,7 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "device_info": device_info,
     }
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    _async_enable_integration_defaults(hass, entry)
+    await _async_migrate_registry(hass, entry)
     _LOGGER.info(
         "星途 %s 已加载：车况字段 %d 个，实体平台 %s",
         vin[-6:],
@@ -56,25 +69,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-def _async_enable_integration_defaults(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """把旧版本遗留的「集成默认禁用」实体重新启用（v0.2.6 起全部默认启用）。
+async def _async_migrate_registry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """一次性迁移实体注册表。
 
-    实体注册表会记住 disabled_by=INTEGRATION，改默认值对老安装不生效，
-    所以这里做一次幂等的迁移：只动 disabled_by==INTEGRATION 的，用户手动禁用
-    （disabled_by==USER）的不碰。
+    - v0.2.6：把早期版本「集成默认禁用」的实体重新启用（幂等，每次启动都做）；
+    - v0.3.2：把与 VCU 通道重复的「旧口径」续航实体默认禁用。
+
+    只动 disabled_by==INTEGRATION 的条目，用户手动禁用的（disabled_by==USER）不碰。
+    迁移标记存在 .storage 里，避免用户手动改回后被反复覆盖。
     """
     registry = er.async_get(hass)
+    store = Store(hass, 1, _STORE_KEY)
+    migrated = set(((await store.async_load()) or {}).get("done", []))
+
+    vin_suffix = entry.data[CONF_VIN][-6:]
     changed = 0
     for reg in list(registry.entities.values()):
-        if reg.config_entry_id != entry.entry_id:
+        if reg.config_entry_id != entry.entry_id or reg.platform != DOMAIN:
             continue
-        if reg.platform != DOMAIN:
-            continue
-        if reg.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+        is_legacy = reg.unique_id in {f"{entry.entry_id}_{k}" for k in LEGACY_DUP_KEYS}
+        if is_legacy:
+            if reg.disabled_by is None and MIGRATION_KEY not in migrated:
+                registry.async_update_entity(
+                    reg.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION
+                )
+                changed += 1
+        elif reg.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
             registry.async_update_entity(reg.entity_id, disabled_by=None)
             changed += 1
+
+    if MIGRATION_KEY not in migrated:
+        migrated.add(MIGRATION_KEY)
+        await store.async_save({"done": sorted(migrated)})
+
     if changed:
-        _LOGGER.info("星途 %s：启用旧版本默认禁用的实体 %d 个", entry.data[CONF_VIN][-6:], changed)
+        _LOGGER.info("星途 %s：实体注册表迁移完成，变更 %d 个实体", vin_suffix, changed)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

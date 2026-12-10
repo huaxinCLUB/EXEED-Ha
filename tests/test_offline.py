@@ -63,17 +63,17 @@ def test_token_normalize() -> None:
 
 
 def test_mapping() -> None:
-    print("[3] 字段映射（119 字段）")
+    print("[3] 字段映射（119 个云端字段 + 1 个派生实体）")
     fx = json.loads((ROOT / "tests" / "fixtures" / "samples.json").read_text("utf-8"))
     status = fx["status"]
     check(mapping.FIELD_COUNT >= 100, f"字段表覆盖 {mapping.FIELD_COUNT} 个字段")
     enabled = [e for e in mapping.ENTITIES if not e.get("disabled", False)]
     disabled = [e for e in mapping.ENTITIES if e.get("disabled", False)]
-    check(len(mapping.ENTITIES) == 119, f"实体总数 {len(mapping.ENTITIES)}")
-    check(len(enabled) == 119, f"默认启用 {len(enabled)} 个")
-    check(len(disabled) == 0, f"默认禁用（高级）{len(disabled)} 个")
-    check({e["key"] for e in mapping.ENTITIES} == set(status),
-          "119 个字段全部有实体定义（含默认禁用的高级字段）")
+    check(len(mapping.ENTITIES) == 120, f"实体总数 {len(mapping.ENTITIES)}")
+    check(len(enabled) == 114, f"默认启用 {len(enabled)} 个")
+    check(len(disabled) == 6, f"默认禁用（旧口径重复项）{len(disabled)} 个")
+    check(set(e["key"] for e in mapping.ENTITIES if not e["key"].startswith("acPower")) == set(status),
+          "119 个云端字段全部有实体定义（含默认禁用的旧口径）")
 
     got = {e["key"]: mapping.to_state(e, status) for e in mapping.ENTITIES}
     check(got["electricitySurplus"][0] == 71, "剩余电量 71%")
@@ -137,6 +137,29 @@ def test_address_and_gear():
     lat, lon = geocode.wgs84_to_gcj02(39.9087, 116.3975)
     check(abs(lat - 39.9087) < 0.01 and abs(lon - 116.3975) < 0.01, "偏移量在合理范围")
     check(geocode.wgs84_to_gcj02(40.0, -74.0) == (40.0, -74.0), "境外不转换")
+
+    charge_cover = next(e for e in mapping.ENTITIES if e["key"] == "chargingCoverState")
+    check(charge_cover["kind"] == "binary" and mapping.to_state(charge_cover, {"chargingCoverState": "1"})[0] == "on",
+          "充电口 1=打开")
+    check(mapping.to_state(charge_cover, {"chargingCoverState": "0"})[0] == "off", "充电口 0=关闭")
+
+    power = next(e for e in mapping.ENTITIES if e["key"] == "acPower")
+    state, _ = mapping.to_state(power, {"acCurrent": "16", "acVoltage": "220"})
+    check(state == 3.52, f"慢充功率 16A×220V -> {state} kW")
+    check(mapping.to_state(power, {"acCurrent": "0", "acVoltage": "0"})[0] == 0, "未充电时功率 0")
+    check(mapping.to_state(power, {})[0] is None, "字段缺失时功率未知")
+
+    dur = next(e for e in mapping.ENTITIES if e["key"] == "remainingCharge")
+    check(mapping.to_state(dur, {"remainingCharge": "95"})[0] == "1小时35分", "剩余 95 分 -> 1小时35分")
+    check(mapping.to_state(dur, {"remainingCharge": "45"})[0] == "45分", "剩余 45 分 -> 45分")
+    check(mapping.to_state(dur, {"remainingCharge": "3", "chargingGun": "1"})[0] == "已充满",
+          "充电完成后残留 3 分钟 -> 已充满")
+    check(mapping.to_state(dur, {"remainingCharge": "3", "chargingGun": "0"})[0] == "未在充电",
+          "未插枪时为未在充电")
+
+    for key in ("electricitymileage", "fuelMileageWltc", "electricitymileageCltc"):
+        ent = next(e for e in mapping.ENTITIES if e["key"] == key)
+        check(ent.get("disabled", False), f"旧口径 {key} 默认禁用")
 
     gear = next(e for e in mapping.ENTITIES if e["key"] == "gearState")
     for raw, expect in (("10", "P"), ("11", "R"), ("13", "D")):
