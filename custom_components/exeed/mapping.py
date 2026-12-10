@@ -64,7 +64,8 @@ ENTITIES: list[dict] = [
          device_class="speed", state_class="measurement", confirmed=True),
     dict(key="bmsState", name="电池状态", kind="sensor", group=2, confirmed=False, options={}),
     dict(key="chargingGun", name="充电枪", kind="binary", group=2, on_values=["1"], confirmed=False),
-    dict(key="chargingCoverState", name="充电口", kind="binary", group=2, on_values=["1"], confirmed=True),
+    dict(key="chargingCoverState", name="充电口", kind="sensor", group=2, confirmed=True,
+         options={"0": "关闭", "1": "打开"}, extra="1=打开 0=关闭（用户实测确认）"),
     dict(key="airState", name="空调", kind="binary", group=2, on_values=["1"], confirmed=False),
     dict(key="engineState", name="发动机", kind="binary", group=2, on_values=["1"], confirmed=False),
     dict(key="online", name="在线", kind="binary", group=2, on_values=["1"], confirmed=True),
@@ -73,7 +74,7 @@ ENTITIES: list[dict] = [
     dict(key="sunshadeOpening", name="遮阳帘开度", kind="sensor", group=2, unit="%",
          state_class="measurement", confirmed=False),
     dict(key="remainingCharge", name="剩余充电时长", kind="sensor", group=2, confirmed=True, fmt="duration",
-         extra="云端以分钟为单位；充电完成后会残留几分钟，这里按「已充满/未在充电」处理"),
+         extra="云端以分钟为单位，这里格式化为「x小时x分」"),
 
     # ---------------- 第三批 ----------------
     dict(key="lat", name="纬度", kind="sensor", group=3, confirmed=True),
@@ -247,11 +248,6 @@ def to_state(entity: dict, payload: dict):
         if minutes is None:
             return None, attrs
         attrs["minutes"] = minutes
-        attrs["human"] = _format_minutes(minutes)
-        if minutes <= 5:
-            charging = str(payload.get("chargingGun", "")) == "1" or \
-                str(payload.get("chargingFlag", "")) in ("1", "2")
-            return ("已充满" if charging else "未在充电"), attrs
         return _format_minutes(minutes), attrs
     opts = entity.get("options") or {}
     if opts:

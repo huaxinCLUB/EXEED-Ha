@@ -29,6 +29,8 @@ LEGACY_DUP_KEYS = (
     "fuelMileageWltc",
 )
 MIGRATION_KEY = "0.3.2-legacy-dupes"
+# v0.3.3：充电口回退为 sensor，清掉 v0.3.2 短暂存在过的 binary_sensor 孤儿实体
+CLEANUP_KEY = "0.3.3-charging-cover"
 _STORE_KEY = f"{DOMAIN}.migrations"
 
 
@@ -87,6 +89,14 @@ async def _async_migrate_registry(hass: HomeAssistant, entry: ConfigEntry) -> No
     for reg in list(registry.entities.values()):
         if reg.config_entry_id != entry.entry_id or reg.platform != DOMAIN:
             continue
+        if (
+            CLEANUP_KEY not in migrated
+            and reg.entity_id.startswith("binary_sensor.")
+            and reg.unique_id == f"{entry.entry_id}_chargingCoverState"
+        ):
+            registry.async_remove(reg.entity_id)
+            changed += 1
+            continue
         is_legacy = reg.unique_id in {f"{entry.entry_id}_{k}" for k in LEGACY_DUP_KEYS}
         if is_legacy:
             if reg.disabled_by is None and MIGRATION_KEY not in migrated:
@@ -100,7 +110,9 @@ async def _async_migrate_registry(hass: HomeAssistant, entry: ConfigEntry) -> No
 
     if MIGRATION_KEY not in migrated:
         migrated.add(MIGRATION_KEY)
-        await store.async_save({"done": sorted(migrated)})
+    if CLEANUP_KEY not in migrated:
+        migrated.add(CLEANUP_KEY)
+    await store.async_save({"done": sorted(migrated)})
 
     if changed:
         _LOGGER.info("星途 %s：实体注册表迁移完成，变更 %d 个实体", vin_suffix, changed)

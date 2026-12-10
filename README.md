@@ -147,14 +147,14 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 | 车速 | `speedCar` | sensor | km/h |
 | 电池状态 ⚠️ | `bmsState` | sensor | — |
 | 充电枪 ⚠️ | `chargingGun` | binary | 开/关 |
-| 充电口 | `chargingCoverState` | binary | 开/关（1=打开 0=关闭） |
+| 充电口 | `chargingCoverState` | sensor | 关/开（1=打开 0=关闭） |
 | 空调 ⚠️ | `airState` | binary | 开/关 |
 | 发动机 ⚠️ | `engineState` | binary | 开/关 |
 | 在线 | `online` | binary | 开/关 |
 | 防盗状态 ⚠️ | `carAntiTheftState` | sensor | — |
 | 前机舱盖 | `hood` | binary | 开/关 |
 | 遮阳帘开度 ⚠️ | `sunshadeOpening` | sensor | % |
-| 剩余充电时长 | `remainingCharge` | sensor | `x小时x分` / 已充满 / 未在充电 |
+| 剩余充电时长 | `remainingCharge` | sensor | `x小时x分`（分钟来自云端） |
 
 ### 位置与能耗（7）
 

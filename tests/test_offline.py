@@ -139,9 +139,9 @@ def test_address_and_gear():
     check(geocode.wgs84_to_gcj02(40.0, -74.0) == (40.0, -74.0), "境外不转换")
 
     charge_cover = next(e for e in mapping.ENTITIES if e["key"] == "chargingCoverState")
-    check(charge_cover["kind"] == "binary" and mapping.to_state(charge_cover, {"chargingCoverState": "1"})[0] == "on",
-          "充电口 1=打开")
-    check(mapping.to_state(charge_cover, {"chargingCoverState": "0"})[0] == "off", "充电口 0=关闭")
+    check(charge_cover["kind"] == "sensor", "充电口仍是原来的 sensor 实体")
+    check(mapping.to_state(charge_cover, {"chargingCoverState": "1"})[0] == "打开", "充电口 1=打开")
+    check(mapping.to_state(charge_cover, {"chargingCoverState": "0"})[0] == "关闭", "充电口 0=关闭")
 
     power = next(e for e in mapping.ENTITIES if e["key"] == "acPower")
     state, _ = mapping.to_state(power, {"acCurrent": "16", "acVoltage": "220"})
@@ -152,10 +152,7 @@ def test_address_and_gear():
     dur = next(e for e in mapping.ENTITIES if e["key"] == "remainingCharge")
     check(mapping.to_state(dur, {"remainingCharge": "95"})[0] == "1小时35分", "剩余 95 分 -> 1小时35分")
     check(mapping.to_state(dur, {"remainingCharge": "45"})[0] == "45分", "剩余 45 分 -> 45分")
-    check(mapping.to_state(dur, {"remainingCharge": "3", "chargingGun": "1"})[0] == "已充满",
-          "充电完成后残留 3 分钟 -> 已充满")
-    check(mapping.to_state(dur, {"remainingCharge": "3", "chargingGun": "0"})[0] == "未在充电",
-          "未插枪时为未在充电")
+    check(mapping.to_state(dur, {"remainingCharge": "3"})[0] == "3分", "剩余 3 分仍按分钟显示")
 
     for key in ("electricitymileage", "fuelMileageWltc", "electricitymileageCltc"):
         ent = next(e for e in mapping.ENTITIES if e["key"] == key)
