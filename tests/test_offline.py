@@ -63,16 +63,16 @@ def test_token_normalize() -> None:
 
 
 def test_mapping() -> None:
-    print("[3] 字段映射（119 个云端字段 + 1 个派生实体）")
+    print("[3] 字段映射（119 个云端字段 + 1 个派生实体，方向盘加热合并为档位）")
     fx = json.loads((ROOT / "tests" / "fixtures" / "samples.json").read_text("utf-8"))
     status = fx["status"]
     check(mapping.FIELD_COUNT >= 100, f"字段表覆盖 {mapping.FIELD_COUNT} 个字段")
     enabled = [e for e in mapping.ENTITIES if not e.get("disabled", False)]
     disabled = [e for e in mapping.ENTITIES if e.get("disabled", False)]
-    check(len(mapping.ENTITIES) == 120, f"实体总数 {len(mapping.ENTITIES)}")
-    check(len(enabled) == 114, f"默认启用 {len(enabled)} 个")
+    check(len(mapping.ENTITIES) == 119, f"实体总数 {len(mapping.ENTITIES)}")
+    check(len(enabled) == 113, f"默认启用 {len(enabled)} 个")
     check(len(disabled) == 6, f"默认禁用（旧口径重复项）{len(disabled)} 个")
-    check(set(e["key"] for e in mapping.ENTITIES if not e["key"].startswith("acPower")) == set(status),
+    check(set(e["key"] for e in mapping.ENTITIES if not e["key"].startswith("acPower")) == set(status) - {"steeringWheelState"},
           "119 个云端字段全部有实体定义（含默认禁用的旧口径）")
 
     got = {e["key"]: mapping.to_state(e, status) for e in mapping.ENTITIES}
@@ -158,6 +158,17 @@ def test_address_and_gear():
         ent = next(e for e in mapping.ENTITIES if e["key"] == key)
         check(ent.get("disabled", False), f"旧口径 {key} 默认禁用")
 
+    wheel = next(e for e in mapping.ENTITIES if e["key"] == "steerWheelHeatLevel")
+    check(wheel["name"] == "方向盘加热", "档位实体改名方向盘加热")
+    check(mapping.to_state(wheel, {"steerWheelHeatLevel": "2"})[0] == "二档", "方向盘 2=二档")
+    check(mapping.to_state(wheel, {"steerWheelHeatLevel": "4"})[0] == "关闭", "方向盘 4=关闭")
+    check(not any(e["key"] == "steeringWheelState" for e in mapping.ENTITIES), "方向盘加热 binary 已删除")
+    seat = next(e for e in mapping.ENTITIES if e["key"] == "dSeatHeatingState")
+    check(str(mapping.to_state(seat, {"dSeatHeatingState": "3"})[0]) == "3", "座椅加热显示原始值 3")
+    win = next(e for e in mapping.ENTITIES if e["key"] == "frontLeftWindowState")
+    check(mapping.to_state(win, {"frontLeftWindowState": "6"})[0] == "通风", "车窗 6=通风")
+    spoiler = next(e for e in mapping.ENTITIES if e["key"] == "carSpoilerState")
+    check(str(mapping.to_state(spoiler, {"carSpoilerState": "4"})[0]) == "4", "尾翼状态不再猜测")
     gear = next(e for e in mapping.ENTITIES if e["key"] == "gearState")
     for raw, expect in (("10", "P"), ("11", "R"), ("13", "D")):
         state, _ = mapping.to_state(gear, {"gearState": raw})

@@ -106,7 +106,7 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 
 ## 实体清单
 
-一共 **123 个实体**：119 个云端字段 + `慢充功率`（派生）+ `车辆地址`、`地点名`、1 个 device_tracker。其中 114 个默认启用，6 个「旧口径」续航实体默认禁用。下面三张表是常用实体，最后一张是多口径/内部字段。
+一共 **122 个实体**：119 个云端字段（`steeringWheelState` 与 `steerWheelHeatLevel` 合并为一个「方向盘加热」）→ 118 个 + `慢充功率`（派生）+ `车辆地址`、`地点名`、1 个 device_tracker。其中 113 个默认启用，6 个「旧口径」续航实体默认禁用。下面三张表是常用实体，最后一张是多口径/内部字段。
 
 ⚠️ 表示语义尚未在实车上证实，实体名带 `(待确认)`，原始值见 `raw_value` 属性。
 
@@ -270,8 +270,7 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 | 左后座椅通风 ⚠️ | `lSeatVentilateState2` | sensor | — |
 | 手套箱 ⚠️ | `gloveBoxState` | binary | — |
 | 指令执行时间 ⚠️ | `carExecuteTime` | sensor | — |
-| 方向盘加热 ⚠️ | `steeringWheelState` | binary | — |
-| 方向盘加热档位 ⚠️ | `steerWheelHeatLevel` | sensor | — |
+| 方向盘加热 | `steerWheelHeatLevel` | sensor | 一档/二档/三档/关闭（1/2/3/4） |
 | 电量提醒标记 ⚠️ | `electricityCall` | sensor | — |
 | 直流充电枪 ⚠️ | `chargingGunDc` | binary | — |
 | 空气净化 ⚠️ | `airPur` | sensor | — |
@@ -398,7 +397,7 @@ python3 tools/verify_capture.py capture.txt
 看实体「车辆数据时间」——它表示车辆**最后一次上报**的时间，而「systemDatetime」是服务端当前时间。车辆休眠或离线时数据不会变，这与官方 App 表现一致；轮询只读云端缓存，**不会唤醒车辆**。
 
 **Q：响应里有 119 个字段，实体也是 119 个吗？**
-不是。云端 119 个字段各对应一个实体，另加 `慢充功率`（派生）、`车辆地址`、`地点名` 三个非字段实体和 device_tracker，共 123 个实体。v0.3.2 起 6 个「旧口径」续航实体默认禁用。多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、哨兵值（65535）、内部量和行程统计也在其中；嫌实体列表长，可在实体设置里逐个禁用。
+不是。云端 119 个字段里 `steeringWheelState` 与 `steerWheelHeatLevel` 合并成一个「方向盘加热」（取档位字段），所以是 118 个字段实体，另加 `慢充功率`（派生）、`车辆地址`、`地点名` 三个非字段实体和 device_tracker，共 122 个实体。v0.3.2 起 6 个「旧口径」续航实体默认禁用。多口径冗余（CLTC/WLTC 双续航、bar 与 kPa 双胎压）、哨兵值（65535）、内部量和行程统计也在其中；嫌实体列表长，可在实体设置里逐个禁用。
 
 **Q：会不会让车机耗电或导致账号异常？**
 不会。取的是云端缓存，不唤醒车辆；默认 60 秒一次，可在集成选项里调（最小 30 秒）。
