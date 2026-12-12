@@ -97,6 +97,28 @@ def test_mapping() -> None:
         check("name" in e and "key" in e and e["kind"] in ("sensor", "binary"), f"实体定义完整: {e.get('key')}")
 
 
+def test_coord_system():
+    """GCJ-02 -> WGS-84：国内偏移应在 100–800 米量级，往返误差 <2 米。"""
+    import mapping
+
+    lat, lon = 39.9087, 116.3975
+    wlat, wlon = mapping.gcj02_to_wgs84(lat, lon)
+    check((wlat, wlon) != (lat, lon), "GCJ-02 坐标发生偏移")
+    glat, glon = mapping.wgs84_to_gcj02(wlat, wlon)
+    check(abs(glat - lat) < 2e-5 and abs(glon - lon) < 2e-5, "往返误差 <2 米")
+    # 境外不转换
+    check(mapping.gcj02_to_wgs84(35.68, 139.69) == (35.68, 139.69), "境外坐标不转换")
+
+    payload = {"data": json.dumps({"lat": f"{lat}", "lon": f"{lon}", "vin": "LSAMPLE0000000001"})}
+    out = mapping.payload_to_wgs84(payload)
+    body = json.loads(out["data"])
+    check(out.get("coords") == "wgs84", "payload 标记为 wgs84")
+    check(abs(float(body["lat"]) - wlat) < 1e-6, "payload 纬度已转换")
+    check(body["vin"] == "LSAMPLE0000000001", "payload 其它字段保持不变")
+    check(payload["data"] != out["data"] and json.loads(payload["data"])["lat"] == f"{lat}",
+          "不修改原始 payload")
+
+
 def test_address_and_gear():
     print("[5] 地址裁剪 / 地点名解析 / 坐标系 / 挡位枚举")
     check(mapping.strip_province("示例省示例市示例区示例路1号示例小区")
@@ -179,6 +201,7 @@ def main() -> int:
     test_signatures()
     test_mapping()
     test_token_normalize()
+    test_coord_system()
     test_address_and_gear()
     print()
     if FAILS:

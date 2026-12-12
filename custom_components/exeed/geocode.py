@@ -1,7 +1,7 @@
 """Reverse geocoding for the vehicle position.
 
 云端只给 lat/lon；官方 App 在手机端用高德 SDK 逆地理编码，显示的是
-「中铁逸都」这类 **地点名（AOI / POI）**，不是完整地址。这里复刻该行为：
+「xx小区」这类 **地点名（AOI / POI）**，不是完整地址。这里复刻该行为：
 
 1. 高德 Web 服务（extensions=all，AOI → 社区 → 最近 POI → 楼栋）
 2. OSM Nominatim（拿不到小区名，只做地址兜底）

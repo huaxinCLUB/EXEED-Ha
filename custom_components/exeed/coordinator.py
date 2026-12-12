@@ -15,6 +15,7 @@ import time
 from .api import ExeedApi, ExeedAuthError, ExeedError
 from .auth import KEEPALIVE_INTERVAL, keepalive, needs_warning, token_info
 from .geocode import async_reverse_geocode
+from .mapping import payload_to_wgs84
 from .const import (
     CONF_AMAP_KEY,
     CONF_UPDATE_INTERVAL,
@@ -60,9 +61,9 @@ class ExeedCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await self.api.async_refresh_sdk_token()
             data = await self.api.async_fetch_status()
             self.failures = 0
-            await self._async_update_address(data)
+            await self._async_update_address(data)  # 高德要 GCJ-02，先用原始坐标
             await self._async_maybe_keepalive()
-            return data
+            return payload_to_wgs84(data)
         except ExeedAuthError as err:
             # One retry: the access token may simply have expired server-side.
             try:
@@ -70,7 +71,7 @@ class ExeedCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 data = await self.api.async_fetch_status()
                 self.failures = 0
                 await self._async_update_address(data)
-                return data
+                return payload_to_wgs84(data)
             except ExeedAuthError as err2:
                 raise ConfigEntryAuthFailed(str(err2)) from err2
             except ExeedError as err2:

@@ -3,6 +3,8 @@ unit-tested offline against captured payloads."""
 
 from __future__ import annotations
 
+import json
+import math
 import re
 
 # group: 1 = 第一批 2 = 第二批 3 = 第三批
@@ -260,6 +262,90 @@ def to_state(entity: dict, payload: dict):
         return num, attrs
     except (TypeError, ValueError):
         return raw, attrs
+
+
+
+# ---------------------------------------------------------------- 坐标系转换
+# 云端 lat/lon 是 GCJ-02（高德/腾讯系），Home Assistant 的 zone 与地图用 WGS-84。
+# 两者在国内固定差 300–600 米，不转换的话 device_tracker 永远「离家」。
+_GCJ_A = 6378245.0
+_GCJ_EE = 0.00669342162296594323
+
+
+def _gcj_out_of_china(lat: float, lon: float) -> bool:
+    return not (73.66 < lon < 135.05 and 3.86 < lat < 53.55)
+
+
+def _gcj_tlat(x: float, y: float) -> float:
+    ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * math.sqrt(abs(x))
+    ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0
+    ret += (20.0 * math.sin(y * math.pi) + 40.0 * math.sin(y / 3.0 * math.pi)) * 2.0 / 3.0
+    ret += (160.0 * math.sin(y / 12.0 * math.pi) + 320 * math.sin(y * math.pi / 30.0)) * 2.0 / 3.0
+    return ret
+
+
+def _gcj_tlon(x: float, y: float) -> float:
+    ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * math.sqrt(abs(x))
+    ret += (20.0 * math.sin(6.0 * x * math.pi) + 20.0 * math.sin(2.0 * x * math.pi)) * 2.0 / 3.0
+    ret += (20.0 * math.sin(x * math.pi) + 40.0 * math.sin(x / 3.0 * math.pi)) * 2.0 / 3.0
+    ret += (150.0 * math.sin(x / 12.0 * math.pi) + 300.0 * math.sin(x / 30.0 * math.pi)) * 2.0 / 3.0
+    return ret
+
+
+def wgs84_to_gcj02(lat: float, lon: float) -> tuple[float, float]:
+    """WGS-84 -> GCJ-02（境外原样返回）。"""
+    if _gcj_out_of_china(lat, lon):
+        return lat, lon
+    dlat = _gcj_tlat(lon - 105.0, lat - 35.0)
+    dlon = _gcj_tlon(lon - 105.0, lat - 35.0)
+    rad = lat / 180.0 * math.pi
+    magic = 1 - _GCJ_EE * math.sin(rad) ** 2
+    sqrtm = math.sqrt(magic)
+    dlat = (dlat * 180.0) / ((_GCJ_A * (1 - _GCJ_EE)) / (magic * sqrtm) * math.pi)
+    dlon = (dlon * 180.0) / (_GCJ_A / sqrtm * math.cos(rad) * math.pi)
+    return lat + dlat, lon + dlon
+
+
+def gcj02_to_wgs84(lat: float, lon: float) -> tuple[float, float]:
+    """GCJ-02 -> WGS-84（迭代一次即可，误差 <2 米）。"""
+    if _gcj_out_of_china(lat, lon):
+        return lat, lon
+    glat, glon = wgs84_to_gcj02(lat, lon)
+    wlat, wlon = lat - (glat - lat), lon - (glon - lon)
+    for _ in range(2):
+        glat2, glon2 = wgs84_to_gcj02(wlat, wlon)
+        wlat -= glat2 - lat
+        wlon -= glon2 - lon
+    return wlat, wlon
+
+
+def payload_to_wgs84(data: dict) -> dict:
+    """把车况 payload 里的 lat/lon 换成 WGS-84（返回新 dict，不改原对象）。"""
+    if not isinstance(data, dict):
+        return data
+    raw = data.get("data")
+    if isinstance(raw, str):
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            return data
+        changed = False
+        try:
+            lat, lon = float(body.get("lat")), float(body.get("lon"))
+        except (TypeError, ValueError):
+            return data
+        wlat, wlon = gcj02_to_wgs84(lat, lon)
+        if abs(wlat - lat) > 1e-9 or abs(wlon - lon) > 1e-9:
+            body["lat"] = f"{wlat:.6f}"
+            body["lon"] = f"{wlon:.6f}"
+            changed = True
+        if changed:
+            out = dict(data)
+            out["data"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+            out["coords"] = "wgs84"
+            return out
+        return data
+    return data
 
 
 _PROVINCE_RE = re.compile(
