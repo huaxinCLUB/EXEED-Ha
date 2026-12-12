@@ -104,15 +104,9 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 
 ---
 
-## 实体清单
-
-一共 **122 个实体**：119 个云端字段（`steeringWheelState` 与 `steerWheelHeatLevel` 合并为一个「方向盘加热」）→ 118 个 + `慢充功率`（派生）+ `车辆地址`、`地点名`、1 个 device_tracker。其中 113 个默认启用，6 个「旧口径」续航实体默认禁用。下面三张表是常用实体，最后一张是多口径/内部字段。
-
-⚠️ 表示语义尚未在实车上证实，实体名带 `(待确认)`，原始值见 `raw_value` 属性。
-
-> 想精简列表：设置 → 设备与服务 → 星途 → 实体 → 选中设备 → 点开不想要的实体 → 禁用。
-
 ### 基础车况（18）
+
+<details><summary>展开表格</summary>
 
 | 实体 | 字段 | 类型 | 单位 |
 |---|---|---|---|
@@ -135,7 +129,11 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 | 后备箱 | `trunkDoor` | binary | 开/关 |
 | 车辆数据时间 | `systemDatetime` | sensor | — |
 
+</details>
+
 ### 车身与动力（16）
+
+<details><summary>展开表格</summary>
 
 | 实体 | 字段 | 类型 | 单位 |
 |---|---|---|---|
@@ -156,7 +154,11 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 | 遮阳帘开度 ⚠️ | `sunshadeOpening` | sensor | % |
 | 剩余充电时长 | `remainingCharge` | sensor | `x小时x分`（分钟来自云端） |
 
+</details>
+
 ### 位置与能耗（7）
+
+<details><summary>展开表格</summary>
 
 | 实体 | 字段 | 类型 | 单位 |
 |---|---|---|---|
@@ -188,7 +190,11 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 
 **坐标系**：高德只认 GCJ-02，车厂给的坐标可能是 WGS-84。集成会先用原始坐标请求，只有当结果里既没有 AOI 也没有社区名时才用 WGS-84→GCJ-02 转换后的坐标重试一次，因此不会额外消耗配额，也能避免「抓错隔壁小区」。
 
+</details>
+
 ### 高级 / 内部字段（74，其中 6 个「旧口径」默认禁用）
+
+<details><summary>展开表格</summary>
 
 这些字段大多是多口径冗余、哨兵值（`65535`）、内部量或语义未证实的枚举。为方便逐项确认，v0.2.6 起全部默认启用；嫌刷屏可在实体设置里单独禁用。
 
@@ -291,6 +297,8 @@ cp -r custom_components/exeed /path/to/homeassistant/config/custom_components/
 | 平均能量损耗 ⚠️ | `avgEnergyLoss` | sensor | kWh/100km |
 
 ---
+
+</details>
 
 ## 工作原理
 

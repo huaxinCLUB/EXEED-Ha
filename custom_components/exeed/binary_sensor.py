@@ -33,6 +33,14 @@ class ExeedBinarySensor(ExeedEntity, BinarySensorEntity):
     """Read-only open/closed style state."""
 
     @property
+    def is_on(self):
+        """HA 的 BinarySensorEntity 只看 is_on，不看 native_value。
+
+        之前没有实现它，导致所有 binary 实体在 HA 里一律显示「未知」。
+        """
+        return self.native_value == "on"
+
+    @property
     def icon(self):
         key = self._entity["key"]
         if key == "doorLock":
