@@ -4,7 +4,7 @@
 
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
-[![Tests](https://github.com/huaxinCLUB/EXEED-Ha/actions/workflows/tests.yml/badge.svg)](https://github.com/huaxinCLUB/EXEED-Ha/actions/workflows/tests.yml)
+[![Tests](https://github.com/hxxbcv/EXEED-Ha/actions/workflows/tests.yml/badge.svg)](https://github.com/hxxbcv/EXEED-Ha/actions/workflows/tests.yml)
 [![License: PolyForm NC](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue)](LICENSE)
 
 把星途（EXEED）车辆的电量、油量、续航、里程、胎压、门窗锁状态等**只读**数据接入 Home Assistant。
@@ -431,4 +431,3 @@ python3 tools/verify_capture.py capture.txt
 - ❌ 打包进商业产品、做成收费服务、或以任何形式售卖
 - 商业授权请联系作者
 
-> 严格来说这属于 *source-available* 而不是 OSI 认可的开源协议——因为限制了商业用途。
