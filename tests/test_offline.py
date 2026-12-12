@@ -118,6 +118,12 @@ def test_coord_system():
     check(payload["data"] != out["data"] and json.loads(payload["data"])["lat"] == f"{lat}",
           "不修改原始 payload")
 
+    flat = {"lat": f"{lat}", "lon": f"{lon}", "vin": "LSAMPLE0000000001"}
+    fout = mapping.payload_to_wgs84(flat)
+    check(fout.get("coords") == "wgs84", "扁平 payload 标记为 wgs84")
+    check(abs(float(fout["lat"]) - wlat) < 1e-6, "扁平 payload 纬度已转换")
+    check(flat["lat"] == f"{lat}", "扁平 payload 不修改入参")
+
 
 def test_address_and_gear():
     print("[5] 地址裁剪 / 地点名解析 / 坐标系 / 挡位枚举")

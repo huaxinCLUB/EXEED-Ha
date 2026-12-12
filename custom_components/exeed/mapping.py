@@ -319,8 +319,25 @@ def gcj02_to_wgs84(lat: float, lon: float) -> tuple[float, float]:
     return wlat, wlon
 
 
-def payload_to_wgs84(data: dict) -> dict:
-    """把车况 payload 里的 lat/lon 换成 WGS-84（返回新 dict，不改原对象）。"""
+def _convert_latlon(body: dict) -> bool:
+    """就地把 body 的 lat/lon 换成 WGS-84，返回是否有改动。"""
+    try:
+        lat, lon = float(body.get("lat")), float(body.get("lon"))
+    except (TypeError, ValueError):
+        return False
+    wlat, wlon = gcj02_to_wgs84(lat, lon)
+    if abs(wlat - lat) < 1e-9 and abs(wlon - lon) < 1e-9:
+        return False
+    body["lat"] = f"{wlat:.6f}"
+    body["lon"] = f"{wlon:.6f}"
+    return True
+
+
+def payload_to_wgs84(data):
+    """把车况 payload 里的 lat/lon 换成 WGS-84（返回新对象，不改入参）。
+
+    兼容两种形态：``{"data": "<json 字符串>"}`` 与 API 直接返回的扁平车况 dict。
+    """
     if not isinstance(data, dict):
         return data
     raw = data.get("data")
@@ -329,23 +346,17 @@ def payload_to_wgs84(data: dict) -> dict:
             body = json.loads(raw)
         except ValueError:
             return data
-        changed = False
-        try:
-            lat, lon = float(body.get("lat")), float(body.get("lon"))
-        except (TypeError, ValueError):
+        if not isinstance(body, dict) or not _convert_latlon(body):
             return data
-        wlat, wlon = gcj02_to_wgs84(lat, lon)
-        if abs(wlat - lat) > 1e-9 or abs(wlon - lon) > 1e-9:
-            body["lat"] = f"{wlat:.6f}"
-            body["lon"] = f"{wlon:.6f}"
-            changed = True
-        if changed:
-            out = dict(data)
-            out["data"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
-            out["coords"] = "wgs84"
-            return out
+        out = dict(data)
+        out["data"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+        out["coords"] = "wgs84"
+        return out
+    body = dict(data)
+    if not _convert_latlon(body):
         return data
-    return data
+    body["coords"] = "wgs84"
+    return body
 
 
 _PROVINCE_RE = re.compile(
